@@ -3930,7 +3930,8 @@
       "pageTitle": "Warehouse & FinOps Cockpit",
       "type": "AppPage",
       "displayOnMenu": true,
-      "description": "Active compute cluster pulse, storage footprint (Active vs. Time-Travel vs. Iceberg), credit burn vs. DatResourceMonitor quota, #activeFilterTagsBar."
+      "description": "Active compute cluster pulse, storage footprint (Active vs. Time-Travel vs. Iceberg), credit burn vs. DatResourceMonitor quota, #activeFilterTagsBar.",
+      "enabled": true
     },
     {
       "name": "Databases & Tables",
@@ -3945,7 +3946,8 @@
       "pageTitle": "Databases & Tables",
       "type": "AppPage",
       "displayOnMenu": true,
-      "description": "Hierarchical DatDatabaseCatalog & DatWarehouseTable browser (findSWR), format pills (COLUMNAR, ICEBERG, DYNAMIC_TABLE, SUITE_MIRROR), clickable table name, icon+text Edit, icon-only Delete."
+      "description": "Hierarchical DatDatabaseCatalog & DatWarehouseTable browser (findSWR), format pills (COLUMNAR, ICEBERG, DYNAMIC_TABLE, SUITE_MIRROR), clickable table name, icon+text Edit, icon-only Delete.",
+      "enabled": true
     },
     {
       "name": "SQL Worksheet Studio",
@@ -3960,7 +3962,8 @@
       "pageTitle": "SQL Worksheet Studio",
       "type": "AppPage",
       "displayOnMenu": true,
-      "description": "Multi-tab DatSavedSqlWorksheet IDE, cluster selector, dry-run byte/cost badge, result grid + quick chart toggle, grounded SQL Copilot thread (projectChannelMessage)."
+      "description": "Multi-tab DatSavedSqlWorksheet IDE, cluster selector, dry-run byte/cost badge, result grid + quick chart toggle, grounded SQL Copilot thread (projectChannelMessage).",
+      "enabled": true
     },
     {
       "name": "Compute Clusters",
@@ -3975,7 +3978,8 @@
       "pageTitle": "Compute Clusters",
       "type": "AppPage",
       "displayOnMenu": true,
-      "description": "DatComputeCluster fleet table showing size (XS–4XL), state (RUNNING, SUSPENDED, RESIZING), autoSuspendSeconds, queue depth, and Resume / Suspend actions."
+      "description": "DatComputeCluster fleet table showing size (XS–4XL), state (RUNNING, SUSPENDED, RESIZING), autoSuspendSeconds, queue depth, and Resume / Suspend actions.",
+      "enabled": true
     },
     {
       "name": "Query History & Live Queue",
@@ -3990,7 +3994,8 @@
       "pageTitle": "Query History & Live Queue",
       "type": "AppPage",
       "displayOnMenu": true,
-      "description": "Searchable DatQueryExecution ledger with status/cluster filter pills, #activeFilterTagsBar + Clear all, bytes scanned, Decimal128 credits, and Cancel Running Query action."
+      "description": "Searchable DatQueryExecution ledger with status/cluster filter pills, #activeFilterTagsBar + Clear all, bytes scanned, Decimal128 credits, and Cancel Running Query action.",
+      "enabled": true
     },
     {
       "name": "Dynamic Tables & Clones",
@@ -4005,7 +4010,8 @@
       "pageTitle": "Dynamic Tables & Clones",
       "type": "AppPage",
       "displayOnMenu": true,
-      "description": "Declarative materialized/dynamic table lag monitor and Zero-Copy DEV/QA clone sandbox manager with expiration timers."
+      "description": "Declarative materialized/dynamic table lag monitor and Zero-Copy DEV/QA clone sandbox manager with expiration timers.",
+      "enabled": true
     },
     {
       "name": "FinOps Resource Monitors",
@@ -4020,7 +4026,8 @@
       "pageTitle": "FinOps Resource Monitors",
       "type": "AppPage",
       "displayOnMenu": true,
-      "description": "DatResourceMonitor quota cards & tables, departmental HrDepartment chargeback breakdown (Decimal128), and AI Idle-Cluster right-sizing recommendations."
+      "description": "DatResourceMonitor quota cards & tables, departmental HrDepartment chargeback breakdown (Decimal128), and AI Idle-Cluster right-sizing recommendations.",
+      "enabled": true
     },
     {
       "name": "Secure Data Sharing",
@@ -4035,7 +4042,8 @@
       "pageTitle": "Secure Data Sharing",
       "type": "AppPage",
       "displayOnMenu": true,
-      "description": "Outbound & inbound DatDataShare listings, clean-room k-anonymity aggregation rules, recipient workspace status, and Home WorkItem approval state."
+      "description": "Outbound & inbound DatDataShare listings, clean-room k-anonymity aggregation rules, recipient workspace status, and Home WorkItem approval state.",
+      "enabled": true
     },
     {
       "name": "Time Travel & Storage Hygiene",
@@ -4050,7 +4058,8 @@
       "pageTitle": "Time Travel & Storage Hygiene",
       "type": "AppPage",
       "displayOnMenu": true,
-      "description": "Point-in-time table restore console (AS OF), partition/clustering compaction health, and cold-staging cleanup rules."
+      "description": "Point-in-time table restore console (AS OF), partition/clustering compaction health, and cold-staging cleanup rules.",
+      "enabled": true
     },
     {
       "name": "Table Schema, Preview & Time Travel",
@@ -4065,7 +4074,8 @@
       "pageTitle": "Table Schema, Preview & Time Travel",
       "type": "AppPage",
       "displayOnMenu": false,
-      "description": "Column schema + #100 PII mask tags (#/table-detail?id=...), sample masked row preview, partition stats, Time-Travel snapshot slider, and Back to Catalog."
+      "description": "Column schema + #100 PII mask tags (#/table-detail?id=...), sample masked row preview, partition stats, Time-Travel snapshot slider, and Back to Catalog.",
+      "enabled": true
     },
     {
       "name": "Query Execution Plan Profiler",
@@ -4080,7 +4090,8 @@
       "pageTitle": "Query Execution Plan Profiler",
       "type": "AppPage",
       "displayOnMenu": false,
-      "description": "Operator DAG flamegraph (#/query-profile-detail?id=...: Scan -> Filter -> Join -> Agg), pruning ratio, spill diagnostics, and AI optimization hints."
+      "description": "Operator DAG flamegraph (#/query-profile-detail?id=...: Scan -> Filter -> Join -> Agg), pruning ratio, spill diagnostics, and AI optimization hints.",
+      "enabled": true
     },
     {
       "name": "Cluster, Monitor & Share Drawer",
@@ -4095,7 +4106,8 @@
       "pageTitle": "Cluster, Monitor & Share Drawer",
       "type": "AppPage",
       "displayOnMenu": false,
-      "description": "Sliding creation/edit drawer for DatComputeCluster, DatResourceMonitor, and DatDataShare; enforces finally button reset and closePageDrawer()."
+      "description": "Sliding creation/edit drawer for DatComputeCluster, DatResourceMonitor, and DatDataShare; enforces finally button reset and closePageDrawer().",
+      "enabled": true
     }
   ],
   "workflows": [],
@@ -4303,5 +4315,111 @@
     "https://rapider.nyc3.digitaloceanspaces.com/_app_assets/data-warehouse-and-analytics-platform/screenshots/compute-clusters.png",
     "https://rapider.nyc3.digitaloceanspaces.com/_app_assets/data-warehouse-and-analytics-platform/screenshots/query-history.png",
     "https://rapider.nyc3.digitaloceanspaces.com/_app_assets/data-warehouse-and-analytics-platform/screenshots/dynamic-tables-clones.png"
-  ]
+  ],
+  "developBuild": {
+    "version": "develop",
+    "buildNumber": "1797025399821",
+    "commitSha": "31a6c173e4831e2fa78f0251c14b9c6d181ca01b",
+    "commitMessage": "feat(design-preview): publish Stage 1 UI preview pages for live review (pre-Stage 2 QA)",
+    "commitDate": "2026-12-11T21:42:27Z",
+    "manifestSha": "68d759e614b196a476503309dc749b18091066a2",
+    "asyncTemplatesSha": "",
+    "pageShas": {
+      "index.html": "c2bc3f60422f3537e9a74a4cb829b7a199229503",
+      "pages/catalog-explorer/catalog-explorer.html": "37d2fe6eb284cae3ec311880b47f0a1d44c2ccec",
+      "pages/cluster-monitor-drawer/cluster-monitor-drawer.html": "91414be43779ee2033633a5d7c28e8a6b0e38f4d",
+      "pages/compute-clusters/compute-clusters.html": "45da6c5a84ae3629cf8fa27107128e67ea9320e2",
+      "pages/data-shares/data-shares.html": "382a19f9b15708bcc63328bb8cc6da6af0e3a6aa",
+      "pages/dynamic-tables-clones/dynamic-tables-clones.html": "b97958caea1fa652a006ee973599b3679c471252",
+      "pages/query-history/query-history.html": "e9b123ac149e470bcb4f08243b8e43b71851e135",
+      "pages/query-profile-detail/query-profile-detail.html": "1915b205a32c80c79689a1e211bc024ed8957fd0",
+      "pages/resource-monitors/resource-monitors.html": "9893b196b39351164391dbaaeb636e4f9d8c1cb9",
+      "pages/sql-worksheets/sql-worksheets.html": "13be831bde794c99019cfd683bfb16c2d9489552",
+      "pages/storage-lifecycle/storage-lifecycle.html": "70dd5fb4bcd54dc8c4bbbef804353f3e9f0f1745",
+      "pages/table-detail/table-detail.html": "b6cb5cde1c6426465cf88bf503dc133f267b500f",
+      "pages/warehouse-overview/warehouse-overview.html": "0ba811d9ea5883222c6986202351442ecd1026d9"
+    },
+    "assetShas": {
+      ".agents/rules/app-data-models.md": "4731dc7d8a4cb908c45a1ebe971a74eb114e3297",
+      ".agents/rules/app-definition.md": "1480d6698ec378dde143554cc934cd1a96ad8c0b",
+      ".agents/rules/app-metadata.md": "d6c0d01a60ad1946daa6431ef932d3c66663f49b",
+      ".agents/rules/app-page-html.md": "f675b409e483595535a4bfb8198ad6361fc0f349",
+      ".agents/rules/app-page.md": "f876707020cc2a2a389b6b5b01e47f8b71926537",
+      ".agents/rules/app-qa-workflow.md": "a57f9576066f2381d70e4da5d9621c6b4121a4fd",
+      ".agents/rules/app-sample-data.md": "085f5ea83197197c728372a60e9d7f4b076b883f",
+      ".agents/rules/qa-passes/pass-01-routing.md": "7eab6906c9304096779528cd4cd3891421d22b45",
+      ".agents/rules/qa-passes/pass-02-swr.md": "0f3523edc2e4dbefdeed771d2b60cc68fa653793",
+      ".agents/rules/qa-passes/pass-03-data-models.md": "29cd7b5858727e442a3a76c75b9130e781550ddc",
+      ".agents/rules/qa-passes/pass-04-modals.md": "d1ddacfb8019f37fc954f7ca3fdfd3b5562abbe2",
+      ".agents/rules/qa-passes/pass-05-drawers.md": "d228c52e6ccc8aafedfd060b9813c37989d6c272",
+      ".agents/rules/qa-passes/pass-06-responsive.md": "b70f1c866bb63b999ac30d3bddec9f48e229180f",
+      ".agents/rules/qa-passes/pass-07-themes.md": "3a251a8a24596ad792d8832117109d44434c662f",
+      ".agents/rules/qa-passes/pass-08-notifications.md": "dba3b8bda7fc51962875df0cd9c4371eb44360b2",
+      ".agents/rules/qa-passes/pass-09-payloads.md": "40cc4b8c4c7d20373c977d77898ab7c5885b157a",
+      ".agents/rules/qa-passes/pass-10-components.md": "69d11aba4824432be812ec20205ec974b2456bff",
+      ".agents/rules/qa-passes/pass-11-e2e-expectations.md": "0440f4464e79438b2185c654c2a40381c1a869fc",
+      ".agents/rules/qa-passes/pass-12-asset-externalization.md": "3d3884916d6332b1e8fc75ed34dfc1c02c7fd820",
+      ".agents/rules/qa-passes/pass-13-manifest-sync.md": "368fdb29dfde4bb65ce94f0db044f3392467c7e9",
+      ".agents/rules/qa-passes/pass-14-ui-states.md": "4ee89a8287806972922acee628b08c7b6fcd2838",
+      ".agents/rules/qa-passes/pass-15-security.md": "55c8ec9444c503e2451ecf3327b496d1a188a769",
+      ".agents/rules/qa-passes/pass-16-accessibility.md": "b6e692cb5787217c84a5b75db7c27595ef31757b",
+      ".agents/rules/qa-passes/pass-17-input-formatting.md": "87102dff8a1b81022229e264827510e3903d59ee",
+      ".agents/rules/qa-passes/pass-18-kanban-list-views.md": "1b6d0ccc18c3f7fb5cf8d163a58df30abb44b010",
+      ".agents/rules/qa-passes/pass-19-ui-best-practices.md": "e1f56c6e8569bac8c2be634e48febb2ae101b9e3",
+      ".agents/rules/qa-passes/pass-20-search-filters.md": "dd9b64cf122ac5b2594bf4847e0a0848e8f3dfc3",
+      ".agents/rules/qa-passes/pass-21-collapsible-suite-sidebar.md": "c1d7bbe00b914763768854db01b1208077070cf9",
+      ".agents/rules/qa-passes/pass-22-domain-fidelity-anti-clone.md": "1b3f04326b6b29dde7bab4e99ff36bb556d107ec",
+      ".agents/rules/suite-sidebar-navigation.md": "b2b03ae4b0927dc68c7b675b0792c8e9fa98e0c8",
+      ".agents/skills/rapider-design-guided-page-evolution/SKILL.md": "ce9a619ad06ad68306ccebc9e2f7605d226eb9f5",
+      ".agents/skills/rapider-design-guided-page-evolution/references/design-token-and-component-mapping.md": "c1a9db7d2e923237aac2200f82f31fa7aa6e8667",
+      ".agents/skills/rapider-modern-saas-page-craft/SKILL.md": "51d2ab20f74fe4c76282b49672b8828bccd841e2",
+      ".cursorrules": "21b52e50933ef5f3ef85802f76bdd971a8b2e25f",
+      ".windsurfrules": "21b52e50933ef5f3ef85802f76bdd971a8b2e25f",
+      "AGENTS.md": "5afedee2ee4b500ec10aa4a07fcefdb242c7383d",
+      "README.md": "6c2c41e389649ad253d474485a91062247d28c4a",
+      "agent_prompts.md": "6afa8f92079f0ba2b65b0067b76d20b7e6460275",
+      "app.build.json": "35758f88884e3c7be3bf54d7eb362b0898708153",
+      "app.build.schema.json": "40e00b3bd74cd88076ce9c01f9a297720484f8cc",
+      "app.manifest.json": "68d759e614b196a476503309dc749b18091066a2",
+      "assets/themes/rapider-design-system.css": "15b5659253050a3f26bd8c88d7c6095d98607ce9",
+      "assets/themes/rapider-tailwind-theme.css": "0a8822d897677ae06e6c8721e421d9b51ac05a41",
+      "assets/themes/theme-amber-gold.css": "b0492379a51be217da88eb734536f43a69b6b65b",
+      "assets/themes/theme-crimson-rose.css": "ec0f75893ba42c65e45e06e151560c93581f6adc",
+      "assets/themes/theme-default.css": "7133935dc6d476f2d02b40dee887d4dbe0096a39",
+      "assets/themes/theme-emerald-ledger.css": "116ce78ee1ca47803f5676c4051e07100c54b9df",
+      "assets/themes/theme-graphite-minimal.css": "505813063647fbbf21b9c046d45349e6ee30b99b",
+      "assets/themes/theme-nordic-cyan.css": "5d44b0bb1c69c77d33fc1a98adbf7d494e8b474a",
+      "assets/themes/theme-obsidian-compact.css": "eecb44185e6e651bae600bf248299b01ceca770e",
+      "assets/themes/theme-plum-berry.css": "b636487e05efebb3e68d34e336dbfb3ceffd5543",
+      "assets/themes/theme-sage-botanical.css": "ce8eee178b69c49bdb12e9e2007909d4e49bafc3",
+      "assets/themes/theme-sapphire-trust.css": "7af40925095db3efd0894638006219fc28398a87",
+      "assets/themes/theme-teal-horizon.css": "465ba6a6127f7295bbaaba0645f3e2785654a78f",
+      "assets/themes/theme-terracotta-warm.css": "aa912d34fcd6efa35f16bda47eac3c4ac6d12f86",
+      "assets/themes/themes.json": "bcf114076d3bb3bbdf67ce8ebefde15a00c1e400",
+      "data/sample-data.json": "c5829a57fc3ebfb94f35939dbefaa877aca3cb4c",
+      "index.html": "c2bc3f60422f3537e9a74a4cb829b7a199229503",
+      "pages/catalog-explorer/catalog-explorer.html": "37d2fe6eb284cae3ec311880b47f0a1d44c2ccec",
+      "pages/cluster-monitor-drawer/cluster-monitor-drawer.html": "91414be43779ee2033633a5d7c28e8a6b0e38f4d",
+      "pages/compute-clusters/compute-clusters.html": "45da6c5a84ae3629cf8fa27107128e67ea9320e2",
+      "pages/data-shares/data-shares.html": "382a19f9b15708bcc63328bb8cc6da6af0e3a6aa",
+      "pages/dynamic-tables-clones/dynamic-tables-clones.html": "b97958caea1fa652a006ee973599b3679c471252",
+      "pages/query-history/query-history.html": "e9b123ac149e470bcb4f08243b8e43b71851e135",
+      "pages/query-profile-detail/query-profile-detail.html": "1915b205a32c80c79689a1e211bc024ed8957fd0",
+      "pages/resource-monitors/resource-monitors.html": "9893b196b39351164391dbaaeb636e4f9d8c1cb9",
+      "pages/sql-worksheets/sql-worksheets.html": "13be831bde794c99019cfd683bfb16c2d9489552",
+      "pages/storage-lifecycle/storage-lifecycle.html": "70dd5fb4bcd54dc8c4bbbef804353f3e9f0f1745",
+      "pages/table-detail/table-detail.html": "b6cb5cde1c6426465cf88bf503dc133f267b500f",
+      "pages/warehouse-overview/warehouse-overview.html": "0ba811d9ea5883222c6986202351442ecd1026d9",
+      "rapider-idea-request.md": "5e2657ac7819e800338b8df62e72ee58c299ea85",
+      "rapider-sow.md": "5e2657ac7819e800338b8df62e72ee58c299ea85",
+      "run-sync.sh": "d56c51f081a4bfced00a2db8801a9613fb009e24",
+      "sample-data.json": "7baf320ba807471f661038e10faaf12731b475c8",
+      "update-ai-rules.sh": "1b1f313eb61a7b98e29e44b59d99f00e82a33b4d"
+    },
+    "manifestUrl": "https://rapider.nyc3.cdn.digitaloceanspaces.com/app/cbd6cbb5-86aa-4303-b9d8-d14909dfff2d/develop/manifest.json?b=1797025399821",
+    "rawManifestUrl": "https://rapider.nyc3.cdn.digitaloceanspaces.com/app/cbd6cbb5-86aa-4303-b9d8-d14909dfff2d/develop/manifest.json",
+    "schemaBundleUrl": "https://rapider.nyc3.cdn.digitaloceanspaces.com/app/cbd6cbb5-86aa-4303-b9d8-d14909dfff2d/develop/schema-bundle.json?b=1797025399821",
+    "updatedAt": "2026-12-11T21:43:26.127Z",
+    "pagesCount": 12
+  }
 }
