@@ -1,0 +1,3491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Time Travel &amp; Storage Hygiene — Rapider Data Warehouse</title>
+  <script src="https://kit.fontawesome.com/5b23df26dc.js" crossorigin="anonymous"></script>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    :root {
+      --primary: #6854df;
+      --primary-hover: #5540cc;
+      --primary-soft: #f3f0ff;
+      --primary-soft-text: #53389e;
+      --hero-bg: #252840;
+      --hero-muted: rgba(255, 255, 255, 0.74);
+      --hero-border: rgba(255, 255, 255, 0.14);
+      --canvas: #f5f6fa;
+      --surface: #ffffff;
+      --subtle-surface: #f8f9fc;
+      --ink: #172137;
+      --muted: #6e798f;
+      --border: #e9ecf3;
+      --border-strong: #d7dce8;
+      --success: #16794f;
+      --success-bg: #e7f5ee;
+      --warning: #9a6312;
+      --warning-bg: #fff4e2;
+      --danger: #c83349;
+      --danger-text: #b4233b;
+      --danger-bg: #fdecee;
+      --info: #2563a6;
+      --info-bg: #eaf2fc;
+      --neutral: #52607a;
+      --neutral-bg: #f1f3f8;
+      --radius-card: 14px;
+      --radius-ctrl: 9px;
+      --radius-tag: 5px;
+    }
+
+    html.dark, .dark {
+      --canvas: #0f1320;
+      --surface: #171c2e;
+      --subtle-surface: #1e243a;
+      --ink: #eef2ff;
+      --muted: #9aa5bf;
+      --border: #27304b;
+      --border-strong: #364164;
+      --primary-soft: rgba(104, 84, 223, 0.18);
+      --primary-soft-text: #c9bdfc;
+      --success-bg: rgba(22, 121, 79, 0.22);
+      --success: #6ee7b7;
+      --warning-bg: rgba(154, 99, 18, 0.24);
+      --warning: #fcd34d;
+      --danger-bg: rgba(200, 51, 73, 0.22);
+      --danger-text: #fda4af;
+      --info-bg: rgba(37, 99, 166, 0.24);
+      --info: #93c5fd;
+      --neutral-bg: #232a42;
+      --neutral: #b7c2da;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100vh;
+      background: var(--canvas);
+      color: var(--ink);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    button, input, select, textarea {
+      font: inherit;
+      color: inherit;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    /* Shell & Collapsible Sidebar */
+    .shell {
+      display: grid;
+      grid-template-columns: 224px minmax(0, 1fr);
+      min-height: 100vh;
+      width: 100%;
+      transition: grid-template-columns 0.18s ease;
+    }
+
+    .shell.sidebar-collapsed {
+      grid-template-columns: 68px minmax(0, 1fr) !important;
+    }
+
+    .sidebar {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 16px 12px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      overflow-x: hidden;
+      z-index: 30;
+      width: 100%;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 4px 4px 14px;
+      margin-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border: 0;
+      background: transparent;
+      padding: 4px;
+      border-radius: 9px;
+      cursor: pointer;
+      text-align: left;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .brand:hover {
+      background: var(--subtle-surface);
+    }
+
+    .suite-icon-container {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--primary-soft);
+      color: var(--primary-soft-text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      position: relative;
+      font-size: 14px;
+    }
+
+    .suite-expand-icon {
+      display: none;
+      font-size: 11px;
+    }
+
+    .sidebar.sidebar-collapsed .brand:hover .suite-icon {
+      display: none;
+    }
+
+    .sidebar.sidebar-collapsed .brand:hover .suite-expand-icon {
+      display: inline-block;
+    }
+
+    .suite-title-wrap {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .suite-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      letter-spacing: -0.2px;
+    }
+
+    .suite-sub {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .sidebar-collapse-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      font-size: 11px;
+    }
+
+    .sidebar-collapse-btn:hover {
+      background: var(--subtle-surface);
+      color: var(--ink);
+    }
+
+    .sidebar.sidebar-collapsed .suite-title-wrap,
+    .sidebar.sidebar-collapsed .sidebar-collapse-btn,
+    .sidebar.sidebar-collapsed .nav-section-label,
+    .sidebar.sidebar-collapsed .nav-label {
+      display: none;
+    }
+
+    .sidebar.sidebar-collapsed .brand-row {
+      justify-content: center;
+      padding-left: 0;
+      padding-right: 0;
+    }
+
+    .sidebar.sidebar-collapsed .brand {
+      justify-content: center;
+      flex: 0 0 auto;
+    }
+
+    .sidebar-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      flex: 1;
+    }
+
+    .nav-section {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .nav-section-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      padding: 4px 10px;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--neutral);
+      transition: background 0.12s ease, color 0.12s ease;
+      white-space: nowrap;
+    }
+
+    .nav-item i {
+      width: 16px;
+      text-align: center;
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+
+    .nav-item:hover {
+      background: var(--subtle-surface);
+      color: var(--ink);
+    }
+
+    .nav-item.active {
+      background: var(--primary-soft);
+      color: var(--primary-soft-text);
+      font-weight: 600;
+    }
+
+    .sidebar.sidebar-collapsed .nav-item {
+      justify-content: center;
+      padding: 10px;
+    }
+
+    .sidebar-footer {
+      margin-top: 16px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      font-size: 11.5px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .sidebar.sidebar-collapsed .sidebar-footer {
+      display: none;
+    }
+
+    .shade {
+      display: none;
+    }
+
+    /* Main Canvas */
+    main {
+      min-width: 0;
+      width: 100%;
+      box-sizing: border-box;
+    }
+
+    .page {
+      width: 100%;
+      max-width: 1580px;
+      margin: 0 auto;
+      padding: 26px 28px 44px;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* Page Header */
+    .page-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .head-title-block {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .title-top-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    h1.page-title {
+      margin: 0;
+      font-size: 30px;
+      line-height: 1.15;
+      font-weight: 700;
+      letter-spacing: -0.9px;
+      color: var(--ink);
+    }
+
+    .subtitle {
+      margin: 2px 0 0;
+      font-size: 13.5px;
+      color: var(--muted);
+      max-width: 780px;
+    }
+
+    .head-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 8px 14px;
+      border-radius: var(--radius-ctrl);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.12s ease, border-color 0.12s ease, opacity 0.12s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--subtle-surface);
+      border-color: var(--primary);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn.sm {
+      padding: 5px 10px;
+      font-size: 12px;
+      border-radius: 7px;
+    }
+
+    .btn.xs {
+      padding: 3px 8px;
+      font-size: 11.5px;
+      border-radius: 6px;
+    }
+
+    .btn.quiet {
+      border-color: transparent;
+      background: transparent;
+      color: var(--muted);
+    }
+
+    .btn.quiet:hover:not(:disabled) {
+      background: var(--neutral-bg);
+      color: var(--ink);
+    }
+
+    .btn.icon-only {
+      width: 30px;
+      height: 30px;
+      padding: 0;
+    }
+
+    .btn.primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff !important;
+    }
+
+    .btn.primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+      border-color: var(--primary-hover);
+      color: #ffffff !important;
+    }
+
+    .btn.danger {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #ffffff !important;
+    }
+
+    .btn.danger:hover:not(:disabled) {
+      background: #af273c;
+      border-color: #af273c;
+      color: #ffffff !important;
+    }
+
+    .btn-delete-icon {
+      border-color: #f3cdd3;
+      background: var(--danger-bg);
+      color: var(--danger-text);
+    }
+
+    .btn-delete-icon:hover:not(:disabled) {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #ffffff !important;
+    }
+
+    .mobile-menu {
+      display: none;
+    }
+
+    /* Tags */
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: var(--radius-tag);
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.45;
+      white-space: nowrap;
+      flex-shrink: 0;
+      background: var(--primary-soft);
+      color: var(--primary-soft-text);
+    }
+
+    .tag-success { background: var(--success-bg); color: var(--success); }
+    .tag-warning { background: var(--warning-bg); color: var(--warning); }
+    .tag-danger { background: var(--danger-bg); color: var(--danger-text); }
+    .tag-info { background: var(--info-bg); color: var(--info); }
+    .tag-neutral { background: var(--neutral-bg); color: var(--neutral); }
+
+    /* Storage Footprint Pulse Strip */
+    .lifecycle-pulse {
+      display: grid;
+      grid-template-columns: 1.55fr 1fr 1fr 1fr;
+      gap: 14px;
+    }
+
+    .storage-hero {
+      background: var(--hero-bg);
+      color: #ffffff;
+      border-radius: var(--radius-card);
+      padding: 18px 20px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .storage-hero .eyebrow {
+      color: var(--hero-muted);
+    }
+
+    .hero-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .hero-val {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.7px;
+      line-height: 1.15;
+      margin-top: 4px;
+    }
+
+    .hero-sub {
+      font-size: 12.5px;
+      color: var(--hero-muted);
+      margin-top: 4px;
+    }
+
+    .hero-pill {
+      padding: 3px 9px;
+      border-radius: var(--radius-tag);
+      background: rgba(255, 255, 255, 0.13);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .seg-bar {
+      height: 9px;
+      width: 100%;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+      display: flex;
+      gap: 2px;
+    }
+
+    .seg-slice {
+      height: 100%;
+      transition: width 0.25s ease;
+    }
+
+    .seg-col { background: #8c7bff; }
+    .seg-ice { background: #52c4ff; }
+    .seg-tt { background: #fbbf24; }
+
+    .hero-legend {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 11.5px;
+      color: var(--hero-muted);
+    }
+
+    .legend-items {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    .pulse-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-card);
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .pulse-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .pulse-val {
+      font-size: 25px;
+      font-weight: 700;
+      letter-spacing: -0.6px;
+      line-height: 1.15;
+      color: var(--ink);
+    }
+
+    .pulse-val.primary-tone {
+      color: var(--primary);
+    }
+
+    .pulse-sub {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .pulse-link-btn {
+      align-self: flex-start;
+      border: 0;
+      background: transparent;
+      padding: 0;
+      color: var(--primary);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .pulse-link-btn:hover {
+      text-decoration: underline;
+    }
+
+    /* Panels */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-card);
+      overflow: hidden;
+      min-width: 0;
+    }
+
+    .panel-head {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .panel-title-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    h2.panel-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+      color: var(--ink);
+    }
+
+    .panel-sub {
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    /* AS OF Time-Travel Console */
+    .recovery-grid {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 0;
+    }
+
+    .recovery-left {
+      padding: 18px 20px;
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .recovery-right {
+      padding: 18px 20px;
+      background: var(--subtle-surface);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .console-form-row {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr;
+      gap: 12px;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .field-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .field-ctrl {
+      padding: 8px 11px;
+      border-radius: var(--radius-ctrl);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      font-size: 13px;
+      outline: none;
+      width: 100%;
+    }
+
+    .field-ctrl:focus {
+      border-color: var(--primary);
+    }
+
+    .preset-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .preset-pill {
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--neutral);
+      border-radius: 7px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .preset-pill:hover {
+      border-color: var(--primary);
+      color: var(--ink);
+    }
+
+    .preset-pill.active {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+      color: var(--primary-soft-text);
+    }
+
+    .snapshot-timeline {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .snap-node {
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      border-radius: 10px;
+      padding: 9px 10px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: border-color 0.12s ease, background 0.12s ease;
+    }
+
+    .snap-node:hover {
+      border-color: var(--primary);
+      background: var(--subtle-surface);
+    }
+
+    .snap-node.selected {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    .snap-id {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--primary-soft-text);
+    }
+
+    .snap-time {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .snap-meta {
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .sql-preview-box {
+      background: var(--hero-bg);
+      color: #e7ebff;
+      border-radius: 10px;
+      padding: 11px 13px;
+      font-size: 12px;
+      line-height: 1.5;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .sql-preview-code {
+      margin: 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .sql-kw {
+      color: #b4a7ff;
+      font-weight: 700;
+    }
+
+    .diff-compare-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .diff-card {
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 12px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .diff-card.target {
+      border-color: var(--primary);
+    }
+
+    .diff-card.incident {
+      border-color: var(--danger);
+      background: var(--danger-bg);
+    }
+
+    .diff-val {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .diff-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .retention-alert {
+      padding: 10px 12px;
+      border-radius: 9px;
+      font-size: 12px;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--neutral);
+    }
+
+    .retention-alert.warn {
+      background: var(--warning-bg);
+      border-color: #f0d49c;
+      color: var(--warning);
+    }
+
+    .retention-alert.danger {
+      background: var(--danger-bg);
+      border-color: #f3cdd3;
+      color: var(--danger-text);
+    }
+
+    .console-cta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Main Split Workspace: Hygiene Table + Governance & Compaction Rail */
+    .hygiene-workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 340px;
+      gap: 18px;
+      align-items: start;
+    }
+
+    /* Toolbar & Filter Tags */
+    .toolbar {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .toolbar-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .search-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 11px;
+      height: 36px;
+      border-radius: var(--radius-ctrl);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      min-width: 240px;
+      flex: 1 1 260px;
+      max-width: 360px;
+    }
+
+    .search-box:focus-within {
+      border-color: var(--primary);
+    }
+
+    .search-box i {
+      color: var(--muted);
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+
+    .search-box input {
+      border: 0;
+      background: transparent;
+      outline: none;
+      width: 100%;
+      font-size: 13px;
+    }
+
+    .pill-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .filter-pill {
+      border: 1px solid var(--border);
+      background: var(--subtle-surface);
+      color: var(--neutral);
+      border-radius: 7px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .filter-pill:hover {
+      border-color: var(--border-strong);
+      color: var(--ink);
+    }
+
+    .filter-pill.active {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+      color: var(--primary-soft-text);
+    }
+
+    .select-compact {
+      height: 34px;
+      padding: 0 10px;
+      border-radius: var(--radius-ctrl);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink);
+      outline: none;
+    }
+
+    #activeFilterTagsBar {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+      padding: 8px 18px;
+      background: var(--subtle-surface);
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+    }
+
+    #activeFilterTagsBar.hidden {
+      display: none;
+    }
+
+    .filter-bar-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-right: 4px;
+    }
+
+    .filter-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 8px;
+      border-radius: var(--radius-tag);
+      background: var(--primary-soft);
+      color: var(--primary-soft-text);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .filter-chip button {
+      border: 0;
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+      padding: 0 2px;
+      font-size: 11px;
+      line-height: 1;
+    }
+
+    .clear-all-btn {
+      margin-left: auto;
+      border: 0;
+      background: transparent;
+      color: var(--primary);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 6px;
+      border-radius: 6px;
+    }
+
+    .clear-all-btn:hover {
+      background: var(--primary-soft);
+      text-decoration: underline;
+    }
+
+    /* Table */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    table.lifecycle-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 13px;
+    }
+
+    table.lifecycle-table th {
+      padding: 10px 14px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      background: var(--subtle-surface);
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    table.lifecycle-table td {
+      padding: 13px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      color: var(--ink);
+    }
+
+    table.lifecycle-table tbody tr:last-child td {
+      border-bottom: 0;
+    }
+
+    table.lifecycle-table tbody tr:hover {
+      background: var(--subtle-surface);
+    }
+
+    .tbl-primary-link {
+      font-weight: 700;
+      color: var(--primary);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13.5px;
+    }
+
+    .tbl-primary-link:hover {
+      text-decoration: underline;
+    }
+
+    .tbl-ns-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 2px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .mini-ratio-bar {
+      width: 120px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--neutral-bg);
+      overflow: hidden;
+      display: flex;
+      margin-bottom: 5px;
+    }
+
+    .mini-ratio-active {
+      background: var(--primary);
+      height: 100%;
+    }
+
+    .mini-ratio-tt {
+      background: #f59e0b;
+      height: 100%;
+    }
+
+    .key-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .key-chip {
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: var(--subtle-surface);
+      border: 1px solid var(--border-strong);
+      font-size: 11px;
+      color: var(--ink);
+    }
+
+    .actions-cell {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .empty-state {
+      padding: 40px 24px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      margin: 16px;
+      border: 1px dashed var(--border-strong);
+      border-radius: 12px;
+      background: var(--subtle-surface);
+    }
+
+    .empty-state.hidden {
+      display: none;
+    }
+
+    .empty-state i {
+      font-size: 24px;
+      color: var(--muted);
+    }
+
+    /* Right Governance & Hygiene Rail */
+    .hygiene-rail {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      position: sticky;
+      top: 20px;
+      min-width: 0;
+    }
+
+    .rail-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-card);
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .rail-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .rail-title {
+      margin: 0;
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--ink);
+      letter-spacing: -0.2px;
+    }
+
+    .rail-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .advisor-item {
+      border: 1px solid var(--border-strong);
+      background: var(--subtle-surface);
+      border-radius: 10px;
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .advisor-item.urgent {
+      border-color: #f0d49c;
+      background: var(--warning-bg);
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 10px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--subtle-surface);
+    }
+
+    .toggle-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .toggle-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .toggle-desc {
+      font-size: 11.5px;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+
+    .switch-btn {
+      width: 38px;
+      height: 22px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--neutral-bg);
+      padding: 2px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      flex-shrink: 0;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .switch-btn.on {
+      background: var(--primary);
+      border-color: var(--primary);
+      justify-content: flex-end;
+    }
+
+    .switch-knob {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #ffffff;
+    }
+
+    .audit-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .audit-entry {
+      padding: 9px 11px;
+      border-radius: 9px;
+      background: var(--subtle-surface);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 12px;
+    }
+
+    .audit-entry-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    /* Dialog Modals */
+    dialog.rapider-dialog {
+      margin: auto;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 0;
+      width: min(600px, 94vw);
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 24px 60px rgba(23, 33, 55, 0.22);
+    }
+
+    dialog.rapider-dialog::backdrop {
+      background: rgba(23, 33, 55, 0.48);
+      backdrop-filter: blur(2px);
+    }
+
+    .dialog-head {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .dialog-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .dialog-body {
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      max-height: 72vh;
+      overflow-y: auto;
+    }
+
+    .dialog-foot {
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+      background: var(--subtle-surface);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .form-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .field-group.full {
+      grid-column: 1 / -1;
+    }
+
+    .ai-response-box {
+      padding: 12px 14px;
+      border-radius: var(--radius-ctrl);
+      background: var(--subtle-surface);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .ai-response-box ul {
+      margin: 8px 0 0 18px;
+      padding: 0;
+    }
+
+    .ai-response-box li {
+      margin-bottom: 5px;
+    }
+
+    /* Toast Stack */
+    .toast-stack {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 90;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 390px;
+    }
+
+    .toast-item {
+      padding: 11px 14px;
+      border-radius: 10px;
+      background: var(--hero-bg);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 500;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .toast-item.success i { color: #5ce0a0; }
+    .toast-item.error i { color: #ff8a9b; }
+    .toast-item.info i { color: #a799ff; }
+    .toast-item.warning i { color: #fbbf24; }
+
+    @media (max-width: 1240px) {
+      .lifecycle-pulse {
+        grid-template-columns: 1fr 1fr;
+      }
+      .storage-hero {
+        grid-column: 1 / -1;
+      }
+      .recovery-grid {
+        grid-template-columns: 1fr;
+      }
+      .recovery-left {
+        border-right: 0;
+        border-bottom: 1px solid var(--border);
+      }
+      .hygiene-workspace {
+        grid-template-columns: 1fr;
+      }
+      .hygiene-rail {
+        position: static;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .shell {
+        grid-template-columns: minmax(0, 1fr) !important;
+      }
+      .sidebar {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 240px;
+        transform: translateX(-100%);
+        transition: transform 0.2s ease;
+      }
+      .sidebar.mobile-open {
+        transform: translateX(0);
+      }
+      .shade.visible {
+        display: block !important;
+        position: fixed;
+        inset: 0;
+        background: rgba(23, 33, 55, 0.4);
+        z-index: 25;
+      }
+      .mobile-menu {
+        display: inline-flex;
+      }
+      .page {
+        padding: 18px 16px 32px;
+      }
+      h1.page-title {
+        font-size: 24px;
+      }
+      .lifecycle-pulse {
+        grid-template-columns: 1fr;
+      }
+      .console-form-row,
+      .snapshot-timeline,
+      .diff-compare-grid,
+      .form-grid-2 {
+        grid-template-columns: 1fr;
+      }
+      .search-box {
+        min-width: 100%;
+        max-width: none;
+        flex: 1 1 100%;
+      }
+    }
+  </style>
+      <style data-stage1-host-fix>
+    html, body { margin: 0; width: 100%; min-height: 100vh; }
+    .shade, #sidebarOverlay, .sidebar-overlay { display: none !important; }
+    .frame { width: 100% !important; container-type: normal !important; }
+    .shell, .ext-shell, .ds-shell, .layout { width: 100% !important; }
+    [data-rapider-external-sidebar-parent="true"] { display: block !important; grid-template-columns: minmax(0, 1fr) !important; }
+    main, .ds-main, .main, .ext-main, [data-rapider-external-sidebar-main="true"] {
+      display: block !important; width: 100% !important; max-width: 100% !important; min-width: 0 !important; box-sizing: border-box !important;
+    }
+    main:has(> .topbar), main:has(> .page), main:has(> .ext-top), main:has(> .ext-page), .ds-main:has(> .topbar), .ds-main:has(> .page), .ext-main:has(> .ext-top), .ext-main:has(> .ext-page) { padding: 0 !important; margin: 0 !important; }
+    .topbar, .ext-top { width: 100% !important; box-sizing: border-box !important; }
+    .page, .ext-page, section.page, #content.page {
+      width: 100% !important; max-width: 1580px !important; margin-left: auto !important; margin-right: auto !important; box-sizing: border-box !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="shell" id="appShell" style="display:grid;grid-template-columns:224px minmax(0,1fr);min-height:100vh;width:100%">
+    <aside class="sidebar" id="suiteSidebar" aria-label="Data Warehouse Navigation">
+      <div class="brand-row">
+        <button type="button" class="brand" data-action="expand-sidebar" title="Rapider Data &amp; Analytics Suite">
+          <span class="suite-icon-container">
+            <i class="fas fa-database suite-icon" aria-hidden="true"></i>
+            <i class="fas fa-chevron-right suite-expand-icon" aria-hidden="true"></i>
+          </span>
+          <span class="suite-title-wrap">
+            <span class="suite-title">Data Warehouse</span>
+            <span class="suite-sub">DAT Suite</span>
+          </span>
+        </button>
+        <button type="button" class="sidebar-collapse-btn" title="Collapse sidebar" aria-label="Collapse sidebar">
+          <i class="fas fa-chevron-left" aria-hidden="true"></i>
+        </button>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-section">
+          <div class="nav-section-label">Storage &amp; SQL</div>
+          <a class="nav-item" href="#/warehouse-overview">
+            <i class="fas fa-gauge-high" aria-hidden="true"></i>
+            <span class="nav-label">Warehouse &amp; FinOps</span>
+          </a>
+          <a class="nav-item" href="#/catalog-explorer">
+            <i class="fas fa-layer-group" aria-hidden="true"></i>
+            <span class="nav-label">Databases &amp; Tables</span>
+          </a>
+          <a class="nav-item" href="#/sql-worksheets">
+            <i class="fas fa-code" aria-hidden="true"></i>
+            <span class="nav-label">SQL Worksheet Studio</span>
+          </a>
+        </div>
+
+        <div class="nav-section">
+          <div class="nav-section-label">Compute &amp; Performance</div>
+          <a class="nav-item" href="#/compute-clusters">
+            <i class="fas fa-server" aria-hidden="true"></i>
+            <span class="nav-label">Compute Clusters</span>
+          </a>
+          <a class="nav-item" href="#/query-history">
+            <i class="fas fa-clock-rotate-left" aria-hidden="true"></i>
+            <span class="nav-label">Query History &amp; Queue</span>
+          </a>
+          <a class="nav-item" href="#/dynamic-tables-clones">
+            <i class="fas fa-clone" aria-hidden="true"></i>
+            <span class="nav-label">Dynamic Tables &amp; Clones</span>
+          </a>
+        </div>
+
+        <div class="nav-section">
+          <div class="nav-section-label">FinOps &amp; Sharing</div>
+          <a class="nav-item" href="#/resource-monitors">
+            <i class="fas fa-shield-halved" aria-hidden="true"></i>
+            <span class="nav-label">Resource Monitors</span>
+          </a>
+          <a class="nav-item" href="#/data-shares">
+            <i class="fas fa-share-nodes" aria-hidden="true"></i>
+            <span class="nav-label">Secure Data Sharing</span>
+          </a>
+          <a class="nav-item active" href="#/storage-lifecycle">
+            <i class="fas fa-box-archive" aria-hidden="true"></i>
+            <span class="nav-label">Time Travel &amp; Hygiene</span>
+          </a>
+        </div>
+      </nav>
+
+      <div class="sidebar-footer">
+        <span><i class="fas fa-circle" style="color:var(--success);font-size:8px;margin-right:5px;" aria-hidden="true"></i>US-East Lakehouse</span>
+        <span class="tabular">v2.4</span>
+      </div>
+    </aside>
+
+    <div class="shade" id="sidebarShade" data-action="close-menu"></div>
+
+    <main id="main-content" style="min-width:0;width:100%;box-sizing:border-box">
+      <div class="page" style="width:100%;box-sizing:border-box">
+
+        <!-- Editorial Header -->
+        <header class="page-head">
+          <div class="head-title-block">
+            <div class="title-top-row">
+              <button type="button" class="btn icon-only quiet mobile-menu" data-action="menu" aria-label="Open navigation">
+                <i class="fas fa-bars" aria-hidden="true"></i>
+              </button>
+              <span class="eyebrow">DAT SUITE · TIME TRAVEL &amp; STORAGE HYGIENE</span>
+            </div>
+            <h1 class="page-title">Time Travel &amp; Storage Hygiene</h1>
+            <p class="subtitle">Restore truncated or altered tables to any historical <span class="mono">AS OF</span> checkpoint within 90-day retention, compact skewed Apache Iceberg partitions, and expire cold staging blocks.</p>
+          </div>
+          <div class="head-actions">
+            <button type="button" id="btnAskRapider" class="btn">
+              <i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i>
+              <span>Ask Rapider</span>
+            </button>
+            <a class="btn" href="#/sql-worksheets">
+              <i class="fas fa-terminal" aria-hidden="true"></i>
+              <span>SQL Studio</span>
+            </a>
+            <button type="button" id="btnRunHygieneSweep" class="btn primary" style="color: #ffffff !important;">
+              <i class="fas fa-broom" aria-hidden="true"></i>
+              <span>Run Hygiene Sweep</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- Storage Footprint & Hygiene Pulse Strip -->
+        <section class="lifecycle-pulse" aria-label="Storage Lifecycle Telemetry">
+          <article class="storage-hero">
+            <div class="hero-top">
+              <div>
+                <span class="eyebrow">MANAGED LAKEHOUSE &amp; COLUMNAR FOOTPRINT</span>
+                <div class="hero-val tabular" id="heroTotalFootprint">0 B</div>
+                <div class="hero-sub tabular" id="heroFootprintBreakdown">Loading active and Time-Travel partition bytes...</div>
+              </div>
+              <span class="hero-pill tabular" id="heroEstMonthlyCost">$0.00 / mo</span>
+            </div>
+            <div class="seg-bar" aria-label="Storage distribution bar">
+              <div class="seg-slice seg-col" id="segColumnar" style="width:0%"></div>
+              <div class="seg-slice seg-ice" id="segIceberg" style="width:0%"></div>
+              <div class="seg-slice seg-tt" id="segTimeTravel" style="width:0%"></div>
+            </div>
+            <div class="hero-legend">
+              <div class="legend-items">
+                <span class="legend-item"><span class="legend-dot" style="background:#8c7bff"></span>Native Columnar (<span class="tabular" id="legendColumnarVal">0 B</span>)</span>
+                <span class="legend-item"><span class="legend-dot" style="background:#52c4ff"></span>Apache Iceberg (<span class="tabular" id="legendIcebergVal">0 B</span>)</span>
+                <span class="legend-item"><span class="legend-dot" style="background:#fbbf24"></span>Time Travel (<span class="tabular" id="legendTimeTravelVal">0 B</span>)</span>
+              </div>
+              <span class="tabular" id="heroCloneNote">Zero-Copy Clones: 0 B delta</span>
+            </div>
+          </article>
+
+          <article class="pulse-card">
+            <div class="pulse-head">
+              <span class="eyebrow">TIME-TRAVEL HISTORY</span>
+              <span class="tag tag-warning tabular" id="pulseRetentionWindow">1d – 30d</span>
+            </div>
+            <div class="pulse-val primary-tone tabular" id="pulseTimeTravelBytes">0 B</div>
+            <div class="pulse-sub tabular" id="pulseTimeTravelSub">Retained micro-partitions across 0 tables (0..90d bound)</div>
+            <button type="button" class="pulse-link-btn" id="btnFocusSnapshotTables">
+              <span>Filter snapshot-ready tables</span>
+              <i class="fas fa-arrow-right" aria-hidden="true"></i>
+            </button>
+          </article>
+
+          <article class="pulse-card">
+            <div class="pulse-head">
+              <span class="eyebrow">COMPACTION HEALTH</span>
+              <span class="tag tag-danger tabular" id="pulseCompactionTag">0 Due</span>
+            </div>
+            <div class="pulse-val tabular" id="pulseCompactionCount">0 Tables Due</div>
+            <div class="pulse-sub" id="pulseCompactionSub">Tracks partition skew and Iceberg manifest depth (&gt; 10M rows)</div>
+            <button type="button" class="pulse-link-btn" id="btnFocusCompaction">
+              <span>Inspect skewed partitions</span>
+              <i class="fas fa-arrow-right" aria-hidden="true"></i>
+            </button>
+          </article>
+
+          <article class="pulse-card">
+            <div class="pulse-head">
+              <span class="eyebrow">COLD STAGING &amp; CLONES</span>
+              <span class="tag tag-info tabular" id="pulseColdTag">Auto-Expire ON</span>
+            </div>
+            <div class="pulse-val tabular" id="pulseColdBytes">0 B</div>
+            <div class="pulse-sub" id="pulseColdSub">Transient staging history &amp; expiring DEV/QA sandboxes</div>
+            <a class="pulse-link-btn" href="#/dynamic-tables-clones">
+              <span>Manage sandbox TTLs</span>
+              <i class="fas fa-arrow-right" aria-hidden="true"></i>
+            </a>
+          </article>
+        </section>
+
+        <!-- Interactive Point-in-Time Table Recovery Console (AS OF) -->
+        <section class="panel" aria-label="Point-in-Time Time Travel Console">
+          <div class="panel-head">
+            <div class="panel-title-wrap">
+              <h2 class="panel-title">Point-in-Time Table Recovery Console (<span class="mono">AS OF</span>)</h2>
+              <span class="panel-sub">Inspect historical micro-partition snapshots within <span class="mono">timeTravelRetentionDays</span> and execute guarded zero-copy <span class="mono">RESTORE TABLE</span> recovery.</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span class="tag tag-info" id="consoleEnvBadge">PROD · 14d Retention</span>
+              <button type="button" class="btn sm" id="btnSimulateTruncate" title="Simulate an accidental TRUNCATE TABLE on the selected staging table to test Time-Travel recovery">
+                <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+                <span>Simulate Accidental Truncate</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="recovery-grid">
+            <div class="recovery-left">
+              <div class="console-form-row">
+                <div class="field-group">
+                  <label class="field-label" for="asOfTableSelect">
+                    <span>Target Warehouse Table</span>
+                    <span class="mono" id="consoleTableCode" style="color:var(--muted);font-size:11px;">TBL-STG-PAY</span>
+                  </label>
+                  <select id="asOfTableSelect" class="field-ctrl"></select>
+                </div>
+
+                <div class="field-group">
+                  <label class="field-label" for="asOfDatetimeInput">
+                    <span>Recovery Timestamp (<span class="mono">AS OF</span> UTC)</span>
+                    <span class="tabular" id="consoleRetentionLimit" style="color:var(--muted);font-size:11px;">Max 14d</span>
+                  </label>
+                  <input type="datetime-local" id="asOfDatetimeInput" class="field-ctrl mono">
+                </div>
+              </div>
+
+              <div class="field-group">
+                <span class="field-label">Quick Snapshot Offset</span>
+                <div class="preset-row" role="group" aria-label="Quick AS OF time offsets">
+                  <button type="button" class="preset-pill active" data-offset-min="15">-15 minutes</button>
+                  <button type="button" class="preset-pill" data-offset-min="60">-1 hour</button>
+                  <button type="button" class="preset-pill" data-offset-min="360">-6 hours</button>
+                  <button type="button" class="preset-pill" data-offset-min="1440">-24 hours</button>
+                  <button type="button" class="preset-pill" data-offset-min="10080">-7 days</button>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <span class="field-label">
+                  <span>Available Historical Snapshots</span>
+                  <span style="color:var(--muted);font-weight:500;font-size:11.5px;">Click any checkpoint to target restore</span>
+                </span>
+                <div class="snapshot-timeline" id="snapshotTimeline"></div>
+              </div>
+
+              <div class="sql-preview-box">
+                <pre class="sql-preview-code mono" id="asOfSqlPreview"></pre>
+                <button type="button" class="btn xs" id="btnCopyAsOfSql" style="background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.2);color:#ffffff;">
+                  <i class="fas fa-copy" aria-hidden="true"></i>
+                  <span>Copy SQL</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="recovery-right">
+              <div style="display:flex;flex-direction:column;gap:12px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                  <span class="eyebrow">SNAPSHOT DIFF &amp; RECOVERY IMPACT</span>
+                  <span class="tag tag-success" id="diffIntegrityTag">100% Intact</span>
+                </div>
+
+                <div class="diff-compare-grid">
+                  <div class="diff-card" id="currentLiveCard">
+                    <span class="eyebrow">CURRENT LIVE STATE</span>
+                    <div class="diff-val tabular" id="diffCurrentRows">0 rows</div>
+                    <div class="diff-sub tabular" id="diffCurrentMeta">Version — · 0 B</div>
+                  </div>
+                  <div class="diff-card target">
+                    <span class="eyebrow">TARGET AS OF SNAPSHOT</span>
+                    <div class="diff-val tabular" id="diffSnapshotRows">0 rows</div>
+                    <div class="diff-sub tabular" id="diffSnapshotMeta">0 B metadata swap delta</div>
+                  </div>
+                </div>
+
+                <div class="retention-alert" id="consolePolicyNotice">
+                  <i class="fas fa-shield-check" aria-hidden="true" style="margin-top:2px;"></i>
+                  <span id="consolePolicyNoticeText">Time-Travel restore executes as an atomic metadata pointer swap with zero micro-partition duplication and emits <span class="mono">dat.warehouse.table.refreshed.v1</span>.</span>
+                </div>
+              </div>
+
+              <div class="console-cta-row">
+                <a class="btn sm" id="btnInspectTableDetail" href="#/catalog-explorer">
+                  <i class="fas fa-table-columns" aria-hidden="true"></i>
+                  <span>Table Schema &amp; Snapshots</span>
+                </a>
+                <button type="button" id="btnOpenRestoreModal" class="btn primary" style="color: #ffffff !important;">
+                  <i class="fas fa-clock-rotate-left" aria-hidden="true"></i>
+                  <span>Restore Snapshot (AS OF)</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Main Workspace: Table Storage & Compaction Hygiene Grid + Governance Rail -->
+        <section class="hygiene-workspace" aria-label="Storage Hygiene Ledger and Compaction Advisor">
+          <div class="panel">
+            <div class="panel-head">
+              <div class="panel-title-wrap">
+                <h2 class="panel-title">Table Storage Lifecycle &amp; Compaction Ledger</h2>
+                <span class="panel-sub" id="hygieneSummaryCount">Showing 0 managed objects across PROD, QA, and DEV catalogs</span>
+              </div>
+              <span class="tag tag-neutral tabular" id="hygieneFilteredBadge">0 matched</span>
+            </div>
+
+            <div class="toolbar">
+              <div class="toolbar-row">
+                <div class="search-box">
+                  <i class="fas fa-search" aria-hidden="true"></i>
+                  <input type="search" id="hygieneSearchInput" placeholder="Search table, namespace, code, or partition key..." aria-label="Search storage lifecycle tables">
+                </div>
+
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <select id="envFilterSelect" class="select-compact" aria-label="Filter by environment">
+                    <option value="ALL">Env: All</option>
+                    <option value="PROD">Env: PROD</option>
+                    <option value="QA">Env: QA</option>
+                    <option value="DEV">Env: DEV</option>
+                  </select>
+                  <select id="formatFilterSelect" class="select-compact" aria-label="Filter by table format">
+                    <option value="ALL">Format: All</option>
+                    <option value="NATIVE_COLUMNAR">NATIVE_COLUMNAR</option>
+                    <option value="APACHE_ICEBERG">APACHE_ICEBERG</option>
+                    <option value="DYNAMIC_TABLE">DYNAMIC_TABLE</option>
+                    <option value="VIEW">VIEW</option>
+                    <option value="SUITE_SHORTCUT">SUITE_SHORTCUT</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="toolbar-row">
+                <div class="pill-group" role="group" aria-label="Filter by hygiene status">
+                  <button type="button" class="filter-pill active" data-status-filter="ALL">ALL</button>
+                  <button type="button" class="filter-pill" data-status-filter="COMPACTION_DUE">COMPACTION_DUE</button>
+                  <button type="button" class="filter-pill" data-status-filter="SNAPSHOT_AVAILABLE">SNAPSHOT_AVAILABLE</button>
+                  <button type="button" class="filter-pill" data-status-filter="CLONED_ZERO_COPY">CLONED_ZERO_COPY</button>
+                  <button type="button" class="filter-pill" data-status-filter="HEALTHY">HEALTHY</button>
+                  <button type="button" class="filter-pill" data-status-filter="READ_ONLY">READ_ONLY</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="activeFilterTagsBar" class="hidden" aria-live="polite"></div>
+
+            <div class="table-wrap">
+              <table class="lifecycle-table">
+                <thead>
+                  <tr>
+                    <th>Table &amp; Namespace</th>
+                    <th>Active vs. Time-Travel</th>
+                    <th>Retention Window</th>
+                    <th>Compaction &amp; Skew Health</th>
+                    <th>Partition &amp; Cluster Keys</th>
+                    <th>Lifecycle Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="hygieneTableBody"></tbody>
+              </table>
+            </div>
+
+            <div id="hygieneEmptyState" class="empty-state hidden">
+              <i class="fas fa-box-open" aria-hidden="true"></i>
+              <div style="font-weight:700;font-size:15px;">No storage objects match the active lifecycle filters</div>
+              <div style="font-size:13px;color:var(--muted);max-width:420px;">Clear your search query, environment selector, or compaction status filter to inspect all warehouse catalogs.</div>
+              <button type="button" class="btn sm primary" id="btnEmptyClearFilters" style="color: #ffffff !important;">
+                <i class="fas fa-times-circle" aria-hidden="true"></i>
+                <span>Clear all filters</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Right Rail: Partitioning Advisor, Cold-Staging Rules, Audit Trail -->
+          <aside class="hygiene-rail" aria-label="Compaction Advisor and Cold-Staging Rules">
+            <section class="rail-card">
+              <div class="rail-head">
+                <div>
+                  <h2 class="rail-title">Partition &amp; Clustering Advisor</h2>
+                  <div class="rail-sub">Skew &amp; spill recommendations (<span class="mono">DWH-007</span> · <span class="mono">DWH-018</span>)</div>
+                </div>
+                <span class="tag tag-warning" id="advisorPendingCount">2 Hints</span>
+              </div>
+              <div id="advisorList" style="display:flex;flex-direction:column;gap:10px;"></div>
+            </section>
+
+            <section class="rail-card">
+              <div class="rail-head">
+                <div>
+                  <h2 class="rail-title">Cold-Staging &amp; Auto-Expire Rules</h2>
+                  <div class="rail-sub">Automated cleanup policies (<span class="mono">DWH-025</span>)</div>
+                </div>
+                <span class="tag tag-info">Active</span>
+              </div>
+
+              <div class="toggle-row">
+                <div class="toggle-copy">
+                  <span class="toggle-title">Expire #098 Staging History (&gt; 14d)</span>
+                  <span class="toggle-desc">Purges transient CDC staging partitions past retention window.</span>
+                </div>
+                <button type="button" class="switch-btn on" data-rule-toggle="expireStaging" aria-pressed="true" aria-label="Toggle staging history expiration">
+                  <span class="switch-knob"></span>
+                </button>
+              </div>
+
+              <div class="toggle-row">
+                <div class="toggle-copy">
+                  <span class="toggle-title">Auto-Drop Zero-Copy Sandboxes</span>
+                  <span class="toggle-desc">Expires DEV/QA clones (<span class="mono">MARTS_CLONE_PR418</span>) at TTL 0h.</span>
+                </div>
+                <button type="button" class="switch-btn on" data-rule-toggle="expireClones" aria-pressed="true" aria-label="Toggle zero-copy clone TTL auto-drop">
+                  <span class="switch-knob"></span>
+                </button>
+              </div>
+
+              <div class="toggle-row">
+                <div class="toggle-copy">
+                  <span class="toggle-title">Vacuum Orphaned Iceberg Snapshots</span>
+                  <span class="toggle-desc">Removes unreferenced Parquet manifests older than 7d in RAW.</span>
+                </div>
+                <button type="button" class="switch-btn on" data-rule-toggle="vacuumIceberg" aria-pressed="true" aria-label="Toggle Iceberg orphan vacuum">
+                  <span class="switch-knob"></span>
+                </button>
+              </div>
+
+              <button type="button" class="btn sm" id="btnArchiveColdStaging" style="width:100%;">
+                <i class="fas fa-box-archive" aria-hidden="true"></i>
+                <span>Archive Cold Staging Now</span>
+              </button>
+            </section>
+
+            <section class="rail-card">
+              <div class="rail-head">
+                <div>
+                  <h2 class="rail-title">Recovery &amp; Hygiene Audit Trail</h2>
+                  <div class="rail-sub">Idempotent guarded command log (<span class="mono">SHARED-08</span>)</div>
+                </div>
+              </div>
+              <div class="audit-list" id="hygieneAuditList"></div>
+            </section>
+          </aside>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- Custom Time-Travel Restore Confirmation Dialog -->
+  <dialog id="restoreConfirmDialog" class="rapider-dialog" aria-labelledby="restoreDialogTitle">
+    <div class="dialog-head">
+      <h3 class="dialog-title" id="restoreDialogTitle">Confirm Point-in-Time Restore (<span class="mono">AS OF</span>)</h3>
+      <button type="button" class="btn icon-only quiet" id="btnCloseRestoreDialog" aria-label="Close modal">
+        <i class="fas fa-times" aria-hidden="true"></i>
+      </button>
+    </div>
+    <form id="restoreConfirmForm">
+      <div class="dialog-body">
+        <div class="retention-alert warn">
+          <i class="fas fa-clock-rotate-left" aria-hidden="true" style="margin-top:2px;"></i>
+          <div>
+            Restoring <strong id="modalRestoreTableFull">PROD_WAREHOUSE.STAGING.stg_stripe_payments</strong> to snapshot <strong class="mono" id="modalRestoreSnapshotId">SNAP-STG-PAY-15M</strong> (<span class="mono" id="modalRestoreAsOfLabel"></span>).
+          </div>
+        </div>
+
+        <div class="diff-compare-grid">
+          <div class="diff-card">
+            <span class="eyebrow">CURRENT TABLE STATE</span>
+            <div class="diff-val tabular" id="modalCurrentRows">0 rows</div>
+            <div class="diff-sub tabular" id="modalCurrentVersion">v15</div>
+          </div>
+          <div class="diff-card target">
+            <span class="eyebrow">RESTORED SNAPSHOT STATE</span>
+            <div class="diff-val tabular" id="modalTargetRows">0 rows</div>
+            <div class="diff-sub tabular">Zero-copy metadata swap · 0 B extra</div>
+          </div>
+        </div>
+
+        <div class="audit-entry">
+          <div class="audit-entry-top">
+            <span class="eyebrow">GUARDED COMMAND ENVELOPE</span>
+            <span class="tag tag-info mono" id="modalIdempotencyTag">idem-tt-restore</span>
+          </div>
+          <div style="font-size:12px;color:var(--muted);">
+            Command: <span class="mono">dat.warehouse.restoreTableTimeTravel</span> · Emits <span class="mono">dat.warehouse.table.refreshed.v1</span>
+          </div>
+        </div>
+
+        <div class="field-group" id="restoreTypedConfirmWrap">
+          <label class="field-label" for="restoreTypedConfirmInput">
+            <span>Production Safety Gate: Type <span class="mono" id="restoreRequiredNameLabel">stg_stripe_payments</span> to confirm</span>
+          </label>
+          <input type="text" id="restoreTypedConfirmInput" class="field-ctrl mono" placeholder="Type exact table name..." autocomplete="off">
+        </div>
+      </div>
+      <div class="dialog-foot">
+        <button type="button" class="btn" id="btnCancelRestoreDialog">Cancel</button>
+        <button type="submit" id="rapiderConfirmOkBtn" class="btn primary" style="color: #ffffff !important;">
+          <i class="fas fa-clock-rotate-left" aria-hidden="true"></i>
+          <span>Execute AS OF Restore</span>
+        </button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Edit Retention & Clustering Policy Dialog -->
+  <dialog id="editPolicyDialog" class="rapider-dialog" aria-labelledby="editPolicyTitle">
+    <div class="dialog-head">
+      <h3 class="dialog-title" id="editPolicyTitle">Edit Retention &amp; Clustering Policy</h3>
+      <button type="button" class="btn icon-only quiet" id="btnCloseEditPolicy" aria-label="Close modal">
+        <i class="fas fa-times" aria-hidden="true"></i>
+      </button>
+    </div>
+    <form id="editPolicyForm">
+      <div class="dialog-body">
+        <div class="form-grid-2">
+          <div class="field-group full">
+            <label class="field-label">Target Table &amp; Catalog</label>
+            <input type="text" id="editPolicyTableDisplay" class="field-ctrl mono" readonly style="background:var(--subtle-surface);">
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="editRetentionDaysInput">Time-Travel Retention (Days, 0..90)</label>
+            <input type="number" id="editRetentionDaysInput" class="field-ctrl tabular" min="0" max="90" required>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="editStatusSelect">Hygiene Status</label>
+            <select id="editStatusSelect" class="field-ctrl">
+              <option value="HEALTHY">HEALTHY</option>
+              <option value="SNAPSHOT_AVAILABLE">SNAPSHOT_AVAILABLE</option>
+              <option value="COMPACTION_DUE">COMPACTION_DUE</option>
+              <option value="CLONED_ZERO_COPY">CLONED_ZERO_COPY</option>
+            </select>
+          </div>
+          <div class="field-group full">
+            <label class="field-label" for="editPartitionKeysInput">Partition Keys (comma-separated)</label>
+            <input type="text" id="editPartitionKeysInput" class="field-ctrl mono" placeholder="e.g. event_date, invoice_month">
+          </div>
+          <div class="field-group full">
+            <label class="field-label" for="editClusterKeysInput">Clustering Keys (comma-separated)</label>
+            <input type="text" id="editClusterKeysInput" class="field-ctrl mono" placeholder="e.g. account_id, invoice_date">
+          </div>
+        </div>
+      </div>
+      <div class="dialog-foot">
+        <button type="button" class="btn" id="btnCancelEditPolicy">Cancel</button>
+        <button type="submit" id="btnSaveEditPolicy" class="btn primary" style="color: #ffffff !important;">
+          <i class="fas fa-save" aria-hidden="true"></i>
+          <span>Save Lifecycle Policy</span>
+        </button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Generic Guarded Action Confirmation Dialog (Compaction, Archival, Delete) -->
+  <dialog id="confirmActionDialog" class="rapider-dialog" aria-labelledby="confirmActionTitle">
+    <div class="dialog-head">
+      <h3 class="dialog-title" id="confirmActionTitle">Confirm Action</h3>
+      <button type="button" class="btn icon-only quiet" id="btnCloseConfirmAction" aria-label="Close modal">
+        <i class="fas fa-times" aria-hidden="true"></i>
+      </button>
+    </div>
+    <form id="confirmActionForm">
+      <div class="dialog-body">
+        <p id="confirmActionMessage" style="margin:0;font-size:13.5px;color:var(--ink);line-height:1.5;"></p>
+        <div class="field-group hidden" id="confirmActionTypedWrap">
+          <label class="field-label" for="confirmActionTypedInput">
+            <span>Type <span class="mono" id="confirmActionRequiredText"></span> to confirm</span>
+          </label>
+          <input type="text" id="confirmActionTypedInput" class="field-ctrl mono" autocomplete="off">
+        </div>
+      </div>
+      <div class="dialog-foot">
+        <button type="button" class="btn" id="btnCancelConfirmAction">Cancel</button>
+        <button type="submit" id="btnOkConfirmAction" class="btn primary" style="color: #ffffff !important;">Confirm</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Ask Rapider Contextual Copilot Dialog -->
+  <dialog id="askRapiderDialog" class="rapider-dialog" aria-labelledby="askRapiderTitle">
+    <div class="dialog-head">
+      <h3 class="dialog-title" id="askRapiderTitle"><i class="fas fa-wand-magic-sparkles" style="color:var(--primary);margin-right:8px;" aria-hidden="true"></i>Ask Rapider — Storage &amp; Time-Travel Advisor</h3>
+      <button type="button" class="btn icon-only quiet" id="btnCloseAskRapider" aria-label="Close modal">
+        <i class="fas fa-times" aria-hidden="true"></i>
+      </button>
+    </div>
+    <div class="dialog-body">
+      <div class="field-group">
+        <label class="field-label" for="askRapiderInput">Ask about Time-Travel recovery, Iceberg compaction, or cold staging reclamation</label>
+        <textarea id="askRapiderInput" class="field-ctrl" rows="3"></textarea>
+      </div>
+      <div class="ai-response-box" id="askRapiderAnswer"></div>
+    </div>
+    <div class="dialog-foot">
+      <button type="button" class="btn" id="btnCloseAskRapiderFoot">Close</button>
+      <button type="button" id="btnSendAskRapider" class="btn primary" style="color: #ffffff !important;">
+        <i class="fas fa-paper-plane" aria-hidden="true"></i>
+        <span>Analyze Storage State</span>
+      </button>
+    </div>
+  </dialog>
+
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <script data-collapsible-sidebar>
+    (function () {
+      var STORAGE_KEY = 'rapider_sidebar_collapsed';
+      var sidebar = document.getElementById('suiteSidebar');
+      var shell = document.getElementById('appShell');
+      var shade = document.getElementById('sidebarShade');
+
+      function applyCollapsed(collapsed) {
+        if (!sidebar || !shell) return;
+        if (collapsed) {
+          sidebar.classList.add('sidebar-collapsed');
+          shell.classList.add('sidebar-collapsed');
+        } else {
+          sidebar.classList.remove('sidebar-collapsed');
+          shell.classList.remove('sidebar-collapsed');
+        }
+      }
+
+      try {
+        if (localStorage.getItem(STORAGE_KEY) === 'true') {
+          applyCollapsed(true);
+        }
+      } catch (_) {}
+
+      window.addEventListener('click', function (e) {
+        var collapseBtn = e.target.closest('.sidebar-collapse-btn');
+        if (collapseBtn) {
+          e.preventDefault();
+          e.stopPropagation();
+          applyCollapsed(true);
+          try { localStorage.setItem(STORAGE_KEY, 'true'); } catch (_) {}
+          return;
+        }
+
+        var expandBtn = e.target.closest('[data-action="expand-sidebar"]');
+        if (expandBtn && sidebar && sidebar.classList.contains('sidebar-collapsed')) {
+          e.preventDefault();
+          e.stopPropagation();
+          applyCollapsed(false);
+          try { localStorage.setItem(STORAGE_KEY, 'false'); } catch (_) {}
+          return;
+        }
+
+        var menuBtn = e.target.closest('[data-action="menu"]');
+        if (menuBtn && sidebar) {
+          e.preventDefault();
+          e.stopPropagation();
+          sidebar.classList.add('mobile-open');
+          if (shade) shade.classList.add('visible');
+          return;
+        }
+
+        var closeMenu = e.target.closest('[data-action="close-menu"]');
+        if (closeMenu && sidebar) {
+          e.preventDefault();
+          sidebar.classList.remove('mobile-open');
+          if (shade) shade.classList.remove('visible');
+        }
+      }, true);
+    })();
+  </script>
+
+  <script>
+    (function () {
+      'use strict';
+
+      function esc(val) {
+        return String(val == null ? '' : val)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+      window.esc = esc;
+
+      function toast(message, type) {
+        var stack = document.getElementById('toastStack');
+        if (!stack) return;
+        var item = document.createElement('div');
+        var tone = type || 'info';
+        var icon = tone === 'success' ? 'fa-circle-check'
+          : tone === 'error' ? 'fa-circle-exclamation'
+          : tone === 'warning' ? 'fa-triangle-exclamation'
+          : 'fa-circle-info';
+        item.className = 'toast-item ' + tone;
+        item.innerHTML = '<i class="fas ' + icon + '" aria-hidden="true"></i><span>' + esc(message) + '</span>';
+        stack.appendChild(item);
+        setTimeout(function () {
+          if (item.parentNode) item.parentNode.removeChild(item);
+        }, 4200);
+      }
+      window.toast = toast;
+
+      function formatBytes(bytes) {
+        var b = Number(bytes || 0);
+        if (b <= 0) return '0 B';
+        var units = ['B', 'KB', 'MB', 'GB', 'TB'];
+        var idx = Math.min(units.length - 1, Math.floor(Math.log(b) / Math.log(1024)));
+        var val = b / Math.pow(1024, idx);
+        return (val >= 100 ? val.toFixed(0) : val >= 10 ? val.toFixed(2) : val.toFixed(2)) + ' ' + units[idx];
+      }
+
+      function formatRows(count) {
+        var n = Number(count || 0);
+        if (n === 0) return '0 rows';
+        if (n >= 1e9) return (n / 1e9).toFixed(2) + 'B rows';
+        if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M rows';
+        if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K rows';
+        return n.toLocaleString('en-US') + ' rows';
+      }
+
+      function formatExactRows(count) {
+        return Number(count || 0).toLocaleString('en-US') + ' rows';
+      }
+
+      function formatUsd(val) {
+        return '$' + Number(val || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      }
+
+      function toDatetimeLocalValue(dateObj) {
+        var pad = function (n) { return String(n).padStart(2, '0'); };
+        return dateObj.getUTCFullYear() + '-' +
+          pad(dateObj.getUTCMonth() + 1) + '-' +
+          pad(dateObj.getUTCDate()) + 'T' +
+          pad(dateObj.getUTCHours()) + ':' +
+          pad(dateObj.getUTCMinutes());
+      }
+
+      function formatUtcShort(isoOrDate) {
+        var d = isoOrDate instanceof Date ? isoOrDate : new Date(isoOrDate);
+        if (isNaN(d.getTime())) return '—';
+        return d.toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+      }
+
+      // Authentic preview fallback aligned with sample-data.json (non-zero preview IDs)
+      var PREVIEW_CATALOGS = [
+        { id: 'cat-prod-marts', databaseName: 'PROD_WAREHOUSE', schemaName: 'MARTS', environment: 'PROD', layerType: 'MARTS', timeTravelRetentionDays: 30, clonedFromCatalogId: null, version: 4, status: 'PROD', isDeleted: false },
+        { id: 'cat-prod-staging', databaseName: 'PROD_WAREHOUSE', schemaName: 'STAGING', environment: 'PROD', layerType: 'STAGING', timeTravelRetentionDays: 14, clonedFromCatalogId: null, version: 3, status: 'PROD', isDeleted: false },
+        { id: 'cat-lake-raw', databaseName: 'PROD_LAKEHOUSE', schemaName: 'RAW', environment: 'PROD', layerType: 'RAW', timeTravelRetentionDays: 7, clonedFromCatalogId: null, version: 2, status: 'PROD', isDeleted: false },
+        { id: 'cat-prod-inter', databaseName: 'PROD_WAREHOUSE', schemaName: 'INTERMEDIATE', environment: 'PROD', layerType: 'INTERMEDIATE', timeTravelRetentionDays: 14, clonedFromCatalogId: null, version: 2, status: 'PROD', isDeleted: false },
+        { id: 'cat-suite-mirror', databaseName: 'RAPIDER_CANONICAL', schemaName: 'SUITE_MIRROR', environment: 'PROD', layerType: 'SUITE_MIRROR', timeTravelRetentionDays: 1, clonedFromCatalogId: null, version: 5, status: 'PROD', isDeleted: false },
+        { id: 'cat-dev-pr418', databaseName: 'DEV_SANDBOX', schemaName: 'MARTS_CLONE_PR418', environment: 'DEV', layerType: 'MARTS', timeTravelRetentionDays: 1, clonedFromCatalogId: 'cat-prod-marts', version: 1, status: 'DEV', isDeleted: false },
+        { id: 'cat-qa-rc2', databaseName: 'QA_VALIDATION', schemaName: 'STAGING_CLONE_RC2', environment: 'QA', layerType: 'STAGING', timeTravelRetentionDays: 3, clonedFromCatalogId: 'cat-prod-staging', version: 1, status: 'QA', isDeleted: false }
+      ];
+
+      var PREVIEW_TABLES = [
+        { id: 'tbl-ice-clickstream', catalogId: 'cat-lake-raw', recordCode: 'TBL-ICE-CLK', tableName: 'clickstream_events', tableFormat: 'APACHE_ICEBERG', partitionKeys: ['event_date'], clusterKeys: ['session_id', 'event_type'], rowCount: 482190000, compressedBytes: 41231686041, timeTravelBytes: 4402341478, externalVaultRef: 'vault://rapider-lakehouse/iceberg/clickstream-prod', lastRefreshedAt: '2026-12-07T13:30:00Z', version: 24, status: 'COMPACTION_DUE', ownerName: 'Liam Chen (Staff Systems Architect)', operationalSummary: 'Open Apache Iceberg Parquet lakehouse with 18.4% small-file skew across event_date manifests.', isDeleted: false },
+        { id: 'tbl-ice-iot', catalogId: 'cat-lake-raw', recordCode: 'TBL-ICE-IOT', tableName: 'iot_telemetry_iceberg', tableFormat: 'APACHE_ICEBERG', partitionKeys: ['ingested_date'], clusterKeys: ['device_region', 'sensor_id'], rowCount: 196400000, compressedBytes: 17394617548, timeTravelBytes: 1932735283, externalVaultRef: 'vault://rapider-lakehouse/iceberg/iot-telemetry', lastRefreshedAt: '2026-12-07T13:10:00Z', version: 11, status: 'HEALTHY', ownerName: 'Elena Rostova (Principal Data Architect)', operationalSummary: 'Open Iceberg sensor telemetry repository compacted on ingested_date.', isDeleted: false },
+        { id: 'tbl-fin-invoices', catalogId: 'cat-prod-marts', recordCode: 'TBL-FIN-INV', tableName: 'fin_invoices', tableFormat: 'NATIVE_COLUMNAR', partitionKeys: ['invoice_month'], clusterKeys: ['invoice_date', 'entity_code'], rowCount: 18450200, compressedBytes: 5175435264, timeTravelBytes: 650117120, externalVaultRef: null, lastRefreshedAt: '2026-12-07T12:15:00Z', version: 8, status: 'HEALTHY', ownerName: 'Sophia Laurent (Director, Revenue BI)', operationalSummary: 'Recognized customer invoice ledger with DECIMAL(38,10) precision; QRY-99412 flagged account_id clustering hint.', isDeleted: false },
+        { id: 'tbl-stg-stripe-payments', catalogId: 'cat-prod-staging', recordCode: 'TBL-STG-PAY', tableName: 'stg_stripe_payments', tableFormat: 'NATIVE_COLUMNAR', partitionKeys: ['captured_at'], clusterKeys: ['customer_id'], rowCount: 9210800, compressedBytes: 2308544921, timeTravelBytes: 933232640, externalVaultRef: null, lastRefreshedAt: '2026-12-07T13:20:00Z', version: 15, status: 'SNAPSHOT_AVAILABLE', ownerName: 'Marcus Vance (Senior Data Engineer)', operationalSummary: 'Cleared Stripe CDC staging table with 14-day Time Travel snapshots for accidental truncate recovery.', isDeleted: false },
+        { id: 'tbl-customer-ltv', catalogId: 'cat-prod-marts', recordCode: 'TBL-CUST-LTV', tableName: 'customer_ltv', tableFormat: 'DYNAMIC_TABLE', partitionKeys: ['cohort_quarter'], clusterKeys: ['segment_tier', 'customer_id'], rowCount: 2840120, compressedBytes: 1202590842, timeTravelBytes: 184549376, externalVaultRef: null, lastRefreshedAt: '2026-12-07T13:26:00Z', version: 12, status: 'HEALTHY', ownerName: 'Noah Kowalski (Analytics Engineer)', operationalSummary: 'Declarative dynamic table (15m lag) with 30-day Time-Travel protection.', isDeleted: false },
+        { id: 'tbl-rev-daily', catalogId: 'cat-prod-marts', recordCode: 'TBL-REV-DAY', tableName: 'revenue_daily_rollup', tableFormat: 'DYNAMIC_TABLE', partitionKeys: ['revenue_date'], clusterKeys: ['region_code', 'product_line'], rowCount: 412500, compressedBytes: 155189248, timeTravelBytes: 24117248, externalVaultRef: null, lastRefreshedAt: '2026-12-07T13:36:00Z', version: 19, status: 'HEALTHY', ownerName: 'Sophia Laurent (Director, Revenue BI)', operationalSummary: '5-minute lag executive ARR rollup serving #096 BI Dashboards.', isDeleted: false },
+        { id: 'tbl-dev-ltv-clone', catalogId: 'cat-dev-pr418', recordCode: 'TBL-DEV-LTV', tableName: 'customer_ltv_clone', tableFormat: 'DYNAMIC_TABLE', partitionKeys: ['cohort_quarter'], clusterKeys: ['segment_tier'], rowCount: 2840120, compressedBytes: 0, timeTravelBytes: 0, externalVaultRef: null, lastRefreshedAt: '2026-12-07T09:30:00Z', version: 1, status: 'CLONED_ZERO_COPY', ownerName: 'Noah Kowalski (Analytics Engineer)', operationalSummary: 'Zero-copy sandbox clone consuming 0 B delta; scheduled for auto-expiration in 48h.', isDeleted: false },
+        { id: 'tbl-int-cohorts', catalogId: 'cat-prod-inter', recordCode: 'TBL-INT-COH', tableName: 'int_subscription_cohorts', tableFormat: 'VIEW', partitionKeys: [], clusterKeys: [], rowCount: 1620000, compressedBytes: 0, timeTravelBytes: 0, externalVaultRef: null, lastRefreshedAt: '2026-12-07T11:50:00Z', version: 6, status: 'HEALTHY', ownerName: 'Noah Kowalski (Analytics Engineer)', operationalSummary: 'Non-materialized SQL view; zero physical storage or snapshot footprint.', isDeleted: false },
+        { id: 'tbl-mir-crm', catalogId: 'cat-suite-mirror', recordCode: 'TBL-MIR-CRM', tableName: 'crm_opportunities', tableFormat: 'SUITE_SHORTCUT', partitionKeys: [], clusterKeys: ['stage_name'], rowCount: 384900, compressedBytes: 0, timeTravelBytes: 0, externalVaultRef: null, lastRefreshedAt: '2026-12-07T13:38:00Z', version: 3, status: 'READ_ONLY', ownerName: 'Amira Al-Mansoor (Governance Lead)', operationalSummary: 'Read-only canonical CRM shortcut mirror (mutations and DDL blocked).', isDeleted: false },
+        { id: 'tbl-mir-hr', catalogId: 'cat-suite-mirror', recordCode: 'TBL-MIR-HR', tableName: 'hr_employee_roster_mirror', tableFormat: 'SUITE_SHORTCUT', partitionKeys: [], clusterKeys: ['department_code'], rowCount: 12480, compressedBytes: 0, timeTravelBytes: 0, externalVaultRef: null, lastRefreshedAt: '2026-12-07T13:35:00Z', version: 2, status: 'READ_ONLY', ownerName: 'Amira Al-Mansoor (Governance Lead)', operationalSummary: 'Read-only HR employee roster shortcut with #100 dynamic masking.', isDeleted: false }
+      ];
+
+      var PREVIEW_QUERIES = [
+        {
+          id: 'qry-99412',
+          recordCode: 'QRY-99412',
+          status: 'SUCCEEDED',
+          bytesSpilled: 1288490188,
+          planSummaryJson: {
+            optimizationHints: [
+              'Cluster PROD_WAREHOUSE.MARTS.fin_invoices on (account_id, invoice_date) to eliminate 1.20 GB HashJoin disk spill.'
+            ]
+          },
+          isDeleted: false
+        }
+      ];
+
+      var state = {
+        catalogs: [],
+        tables: [],
+        queries: [],
+        catalogById: {},
+        selectedTableId: null,
+        selectedOffsetMin: 15,
+        selectedSnapshotId: null,
+        customAsOfIso: null,
+        simulatedTruncateMap: {},
+        filters: {
+          search: '',
+          status: 'ALL',
+          env: 'ALL',
+          format: 'ALL'
+        },
+        rules: {
+          expireStaging: true,
+          expireClones: true,
+          vacuumIceberg: true
+        },
+        auditTrail: [
+          { id: 'aud-1', command: 'dat.warehouse.table.refreshed.v1', target: 'PROD_WAREHOUSE.STAGING.stg_stripe_payments', detail: 'Checkpoint SNAP-STG-PAY-15M captured after #098 PIP-STRIPE-CDC batch (9,210,800 rows)', actor: 'svc-etl-runner', time: '13:20 UTC', tag: 'CHECKPOINT' },
+          { id: 'aud-2', command: 'Iceberg Skew Scan', target: 'PROD_LAKEHOUSE.RAW.clickstream_events', detail: 'Detected 18.4% small-file manifest skew across event_date partitions', actor: 'Storage Hygiene Daemon', time: '13:30 UTC', tag: 'COMPACTION_DUE' }
+        ],
+        pendingAction: null
+      };
+
+      function rebuildCatalogMap() {
+        var map = {};
+        state.catalogs.forEach(function (c) {
+          if (c && c.id) map[c.id] = c;
+        });
+        state.catalogById = map;
+      }
+
+      function resolveCatalog(catalogId) {
+        return state.catalogById[catalogId] || {
+          databaseName: 'PROD_WAREHOUSE',
+          schemaName: 'DEFAULT',
+          environment: 'PROD',
+          layerType: 'STAGING',
+          timeTravelRetentionDays: 14
+        };
+      }
+
+      function getQualifiedName(tbl) {
+        var cat = resolveCatalog(tbl.catalogId);
+        return cat.databaseName + '.' + cat.schemaName + '.' + tbl.tableName;
+      }
+
+      function getSnapshotsForTable(tbl) {
+        var baseTime = Date.parse(tbl.lastRefreshedAt || '2026-12-07T13:30:00Z') || Date.now();
+        var cat = resolveCatalog(tbl.catalogId);
+        var maxMin = Math.max(15, Number(cat.timeTravelRetentionDays || 7) * 1440);
+        var presets = [
+          { offsetMin: 15, label: 'Pre-Truncate Checkpoint', tag: '15m ago', rowFactor: 1.0 },
+          { offsetMin: 60, label: 'Hourly CDC Watermark', tag: '1h ago', rowFactor: 0.998 },
+          { offsetMin: 360, label: 'Midday Schema Sync', tag: '6h ago', rowFactor: 0.992 },
+          { offsetMin: 1440, label: 'Daily Midnight Snapshot', tag: '24h ago', rowFactor: 0.976 },
+          { offsetMin: Math.min(maxMin, 10080), label: 'Weekly Baseline Checkpoint', tag: Math.min(7, Number(cat.timeTravelRetentionDays || 7)) + 'd ago', rowFactor: 0.941 }
+        ];
+        var baseRows = Number(tbl._baselineRowCount != null ? tbl._baselineRowCount : tbl.rowCount || 0);
+        var codePrefix = (tbl.recordCode || 'TBL').replace(/^TBL-/, '');
+        return presets.map(function (p, i) {
+          var ts = new Date(baseTime - p.offsetMin * 60000);
+          var snapRows = Math.round(baseRows * p.rowFactor);
+          return {
+            id: 'SNAP-' + codePrefix + '-' + p.tag.replace(/\s+/g, '').toUpperCase(),
+            offsetMin: p.offsetMin,
+            timestamp: ts,
+            iso: ts.toISOString(),
+            label: p.label,
+            tag: p.tag,
+            rowCount: snapRows,
+            version: Math.max(1, Number(tbl.version || 1) - i)
+          };
+        });
+      }
+
+      function clearSWR(entityName) {
+        try {
+          if (window.rapiderApi && typeof window.rapiderApi.clearCache === 'function') {
+            window.rapiderApi.clearCache(entityName);
+          }
+          Object.keys(sessionStorage).forEach(function (k) {
+            if (k.indexOf('swr_find_' + entityName) === 0 || k.indexOf('swr_count_' + entityName) === 0) {
+              sessionStorage.removeItem(k);
+            }
+          });
+        } catch (_) {}
+      }
+
+      async function loadData() {
+        var catalogs = [];
+        var tables = [];
+        var queries = [];
+
+        if (window.rapiderApi && typeof window.rapiderApi.findSWR === 'function') {
+          try {
+            var res = await Promise.all([
+              window.rapiderApi.findSWR('DatDatabaseCatalog', {}),
+              window.rapiderApi.findSWR('DatWarehouseTable', { order: ['compressedBytes DESC'] }),
+              window.rapiderApi.findSWR('DatQueryExecution', {})
+            ]);
+            catalogs = (Array.isArray(res[0]) ? res[0] : []).filter(function (x) { return x && x.isDeleted !== true; });
+            tables = (Array.isArray(res[1]) ? res[1] : []).filter(function (x) { return x && x.isDeleted !== true; });
+            queries = (Array.isArray(res[2]) ? res[2] : []).filter(function (x) { return x && x.isDeleted !== true; });
+          } catch (err) {
+            toast('Using cached storage preview telemetry (' + (err.message || 'offline') + ')', 'warning');
+          }
+        }
+
+        state.catalogs = catalogs.length ? catalogs : PREVIEW_CATALOGS.map(function (c) { return Object.assign({}, c); });
+        state.tables = tables.length ? tables : PREVIEW_TABLES.map(function (t) { return Object.assign({}, t); });
+        state.queries = queries.length ? queries : PREVIEW_QUERIES.map(function (q) { return Object.assign({}, q); });
+
+        state.tables.forEach(function (t) {
+          if (t._baselineRowCount == null) t._baselineRowCount = Number(t.rowCount || 0);
+        });
+
+        rebuildCatalogMap();
+
+        if (!state.selectedTableId || !state.tables.some(function (t) { return t.id === state.selectedTableId; })) {
+          var stg = state.tables.find(function (t) { return t.tableName === 'stg_stripe_payments'; });
+          var firstRestorable = state.tables.find(function (t) { return t.tableFormat !== 'VIEW' && t.tableFormat !== 'SUITE_SHORTCUT'; });
+          state.selectedTableId = (stg || firstRestorable || state.tables[0] || {}).id || null;
+        }
+
+        renderAll();
+      }
+
+      function renderPulseStrip() {
+        var totalActive = 0;
+        var totalTt = 0;
+        var colBytes = 0;
+        var iceBytes = 0;
+        var compactionDue = [];
+        var ttTablesCount = 0;
+        var minRet = 90;
+        var maxRet = 0;
+        var coldBytes = 0;
+        var coldCount = 0;
+
+        state.tables.forEach(function (t) {
+          var active = Number(t.compressedBytes || 0);
+          var tt = Number(t.timeTravelBytes || 0);
+          var cat = resolveCatalog(t.catalogId);
+          var ret = Number(cat.timeTravelRetentionDays || 0);
+
+          totalActive += active;
+          totalTt += tt;
+          if (t.tableFormat === 'APACHE_ICEBERG') iceBytes += active;
+          else colBytes += active;
+
+          if (tt > 0 || (t.tableFormat !== 'VIEW' && t.tableFormat !== 'SUITE_SHORTCUT' && ret > 0)) {
+            ttTablesCount++;
+            if (ret > 0) {
+              if (ret < minRet) minRet = ret;
+              if (ret > maxRet) maxRet = ret;
+            }
+          }
+
+          if (t.status === 'COMPACTION_DUE') compactionDue.push(t);
+          if (cat.layerType === 'STAGING' || t.status === 'CLONED_ZERO_COPY') {
+            coldBytes += tt;
+            coldCount++;
+          }
+        });
+
+        var totalFootprint = totalActive + totalTt;
+        var monthlyUsd = (totalFootprint / (1024 * 1024 * 1024)) * 0.023;
+
+        document.getElementById('heroTotalFootprint').textContent = formatBytes(totalFootprint);
+        document.getElementById('heroFootprintBreakdown').textContent = formatBytes(totalActive) + ' Active · ' + formatBytes(totalTt) + ' Time Travel across ' + state.tables.length + ' objects';
+        document.getElementById('heroEstMonthlyCost').textContent = formatUsd(monthlyUsd) + ' / mo';
+
+        var pctCol = totalFootprint > 0 ? (colBytes / totalFootprint) * 100 : 0;
+        var pctIce = totalFootprint > 0 ? (iceBytes / totalFootprint) * 100 : 0;
+        var pctTt = totalFootprint > 0 ? (totalTt / totalFootprint) * 100 : 0;
+        document.getElementById('segColumnar').style.width = pctCol.toFixed(1) + '%';
+        document.getElementById('segIceberg').style.width = pctIce.toFixed(1) + '%';
+        document.getElementById('segTimeTravel').style.width = pctTt.toFixed(1) + '%';
+
+        document.getElementById('legendColumnarVal').textContent = formatBytes(colBytes);
+        document.getElementById('legendIcebergVal').textContent = formatBytes(iceBytes);
+        document.getElementById('legendTimeTravelVal').textContent = formatBytes(totalTt);
+
+        document.getElementById('pulseTimeTravelBytes').textContent = formatBytes(totalTt);
+        document.getElementById('pulseRetentionWindow').textContent = (minRet <= maxRet ? minRet + 'd – ' + maxRet + 'd' : '1d – 30d');
+        var ttPct = totalFootprint > 0 ? ((totalTt / totalFootprint) * 100).toFixed(1) : '0.0';
+        document.getElementById('pulseTimeTravelSub').textContent = ttPct + '% of footprint across ' + ttTablesCount + ' snapshot-protected tables';
+
+        document.getElementById('pulseCompactionCount').textContent = compactionDue.length + (compactionDue.length === 1 ? ' Table Due' : ' Tables Due');
+        var compTag = document.getElementById('pulseCompactionTag');
+        compTag.textContent = compactionDue.length > 0 ? compactionDue.length + ' Due' : 'All Compacted';
+        compTag.className = 'tag tabular ' + (compactionDue.length > 0 ? 'tag-danger' : 'tag-success');
+        document.getElementById('pulseCompactionSub').textContent = compactionDue.length > 0
+          ? compactionDue.map(function (t) { return t.tableName + ' (' + formatRows(t.rowCount) + ')'; }).join(', ')
+          : 'Zero skewed Iceberg manifests or uncompacted >10M partitions';
+
+        document.getElementById('pulseColdBytes').textContent = formatBytes(coldBytes);
+        document.getElementById('pulseColdSub').textContent = coldCount + ' staging / zero-copy clone objects tracked under auto-expire';
+        document.getElementById('pulseColdTag').textContent = state.rules.expireStaging ? 'Auto-Expire ON' : 'Manual Mode';
+      }
+
+      function renderTimeTravelConsole() {
+        var selectEl = document.getElementById('asOfTableSelect');
+        var restorable = state.tables.filter(function (t) {
+          return t.tableFormat !== 'VIEW' && t.tableFormat !== 'SUITE_SHORTCUT';
+        });
+
+        if (!restorable.length) {
+          selectEl.innerHTML = '<option value="">No restorable tables available</option>';
+          return;
+        }
+
+        selectEl.innerHTML = restorable.map(function (t) {
+          var cat = resolveCatalog(t.catalogId);
+          var sel = t.id === state.selectedTableId ? ' selected' : '';
+          return '<option value="' + esc(t.id) + '"' + sel + '>' + esc(cat.databaseName + '.' + cat.schemaName + '.' + t.tableName) + ' (' + esc(t.tableFormat) + ')</option>';
+        }).join('');
+
+        var tbl = restorable.find(function (t) { return t.id === state.selectedTableId; }) || restorable[0];
+        state.selectedTableId = tbl.id;
+
+        var cat = resolveCatalog(tbl.catalogId);
+        var retentionDays = Number(cat.timeTravelRetentionDays || 14);
+        var snapshots = getSnapshotsForTable(tbl);
+        var activeSnap = snapshots.find(function (s) { return s.id === state.selectedSnapshotId; })
+          || snapshots.find(function (s) { return s.offsetMin === state.selectedOffsetMin; })
+          || snapshots[0];
+        state.selectedSnapshotId = activeSnap.id;
+
+        document.getElementById('consoleTableCode').textContent = tbl.recordCode || 'TABLE';
+        document.getElementById('consoleRetentionLimit').textContent = 'Max ' + retentionDays + 'd';
+        var envBadge = document.getElementById('consoleEnvBadge');
+        envBadge.textContent = cat.environment + ' · ' + retentionDays + 'd Retention';
+        envBadge.className = 'tag ' + (cat.environment === 'PROD' ? 'tag-warning' : 'tag-info');
+
+        var dtInput = document.getElementById('asOfDatetimeInput');
+        var baseRefDate = new Date(Date.parse(tbl.lastRefreshedAt || '2026-12-07T13:30:00Z') || Date.now());
+        var minAllowed = new Date(baseRefDate.getTime() - retentionDays * 86400000);
+        dtInput.min = toDatetimeLocalValue(minAllowed);
+        dtInput.max = toDatetimeLocalValue(baseRefDate);
+        var chosenDate = state.customAsOfIso ? new Date(state.customAsOfIso) : activeSnap.timestamp;
+        dtInput.value = toDatetimeLocalValue(chosenDate);
+
+        document.querySelectorAll('.preset-pill').forEach(function (btn) {
+          var mins = Number(btn.getAttribute('data-offset-min'));
+          btn.disabled = mins > retentionDays * 1440;
+          btn.classList.toggle('active', !state.customAsOfIso && activeSnap.offsetMin === mins);
+        });
+
+        var timelineEl = document.getElementById('snapshotTimeline');
+        timelineEl.innerHTML = snapshots.map(function (s) {
+          var isSel = s.id === activeSnap.id && !state.customAsOfIso;
+          return '<button type="button" class="snap-node' + (isSel ? ' selected' : '') + '" data-snap-id="' + esc(s.id) + '" data-offset-min="' + esc(s.offsetMin) + '">' +
+            '<span class="snap-id mono">' + esc(s.tag) + ' · v' + esc(s.version) + '</span>' +
+            '<span class="snap-time tabular">' + esc(formatRows(s.rowCount)) + '</span>' +
+            '<span class="snap-meta">' + esc(s.label) + '</span>' +
+          '</button>';
+        }).join('');
+
+        var fqName = getQualifiedName(tbl);
+        var asOfStamp = chosenDate.toISOString().replace(/\.\d{3}Z$/, 'Z');
+        document.getElementById('asOfSqlPreview').innerHTML =
+          '<span class="sql-kw">SELECT COUNT</span>(*) <span class="sql-kw">FROM</span> ' + esc(fqName) +
+          '\n  <span class="sql-kw">AT</span>(TIMESTAMP =&gt; \'' + esc(asOfStamp) + '\');\n' +
+          '<span class="sql-kw">RESTORE TABLE</span> ' + esc(fqName) + ' <span class="sql-kw">TO SNAPSHOT</span> \'' + esc(activeSnap.id) + '\';';
+
+        var isTruncated = Boolean(state.simulatedTruncateMap[tbl.id]);
+        var liveRows = isTruncated ? 0 : Number(tbl.rowCount || 0);
+        var simBtn = document.getElementById('btnSimulateTruncate');
+        simBtn.innerHTML = isTruncated
+          ? '<i class="fas fa-rotate-left" aria-hidden="true"></i><span>Clear Truncate Simulation</span>'
+          : '<i class="fas fa-triangle-exclamation" aria-hidden="true"></i><span>Simulate Accidental Truncate</span>';
+
+        var liveCard = document.getElementById('currentLiveCard');
+        liveCard.classList.toggle('incident', isTruncated);
+        document.getElementById('diffCurrentRows').textContent = formatExactRows(liveRows);
+        document.getElementById('diffCurrentMeta').textContent = 'v' + (tbl.version || 1) + ' · ' + (isTruncated ? '0 B (Truncated!)' : formatBytes(tbl.compressedBytes));
+
+        document.getElementById('diffSnapshotRows').textContent = formatExactRows(activeSnap.rowCount);
+        document.getElementById('diffSnapshotMeta').textContent = activeSnap.id + ' · 0 B copy delta';
+
+        var diffTag = document.getElementById('diffIntegrityTag');
+        var noticeEl = document.getElementById('consolePolicyNotice');
+        var noticeTxt = document.getElementById('consolePolicyNoticeText');
+
+        if (chosenDate < minAllowed) {
+          diffTag.textContent = 'Outside Retention';
+          diffTag.className = 'tag tag-danger';
+          noticeEl.className = 'retention-alert danger';
+          noticeTxt.textContent = 'Selected timestamp exceeds ' + retentionDays + '-day retention window for ' + cat.databaseName + '.' + cat.schemaName + '. Adjust within ' + retentionDays + ' days.';
+          document.getElementById('btnOpenRestoreModal').disabled = true;
+        } else if (isTruncated) {
+          diffTag.textContent = 'Recovering ' + formatRows(activeSnap.rowCount);
+          diffTag.className = 'tag tag-warning';
+          noticeEl.className = 'retention-alert warn';
+          noticeTxt.textContent = 'Accidental TRUNCATE detected on ' + tbl.tableName + ' (0 live rows). Restoring ' + activeSnap.id + ' recovers all ' + formatExactRows(activeSnap.rowCount) + ' cleanly.';
+          document.getElementById('btnOpenRestoreModal').disabled = false;
+        } else {
+          diffTag.textContent = '100% Intact';
+          diffTag.className = 'tag tag-success';
+          noticeEl.className = 'retention-alert';
+          noticeTxt.innerHTML = 'Time-Travel restore executes as an atomic metadata pointer swap with zero micro-partition duplication and emits <span class="mono">dat.warehouse.table.refreshed.v1</span>.';
+          document.getElementById('btnOpenRestoreModal').disabled = false;
+        }
+
+        var detailBtn = document.getElementById('btnInspectTableDetail');
+        detailBtn.setAttribute('href', '#/table-detail/' + encodeURIComponent(tbl.id));
+        detailBtn.onclick = function (ev) {
+          if (window.rapiderApi && typeof window.rapiderApi.navigate === 'function') {
+            ev.preventDefault();
+            window.rapiderApi.navigate(['table-detail', tbl.id]);
+          }
+        };
+      }
+
+      function getFilteredTables() {
+        var q = (state.filters.search || '').trim().toLowerCase();
+        return state.tables.filter(function (t) {
+          var cat = resolveCatalog(t.catalogId);
+          if (state.filters.status !== 'ALL' && t.status !== state.filters.status) return false;
+          if (state.filters.env !== 'ALL' && cat.environment !== state.filters.env) return false;
+          if (state.filters.format !== 'ALL' && t.tableFormat !== state.filters.format) return false;
+          if (q) {
+            var hay = [
+              t.tableName,
+              t.recordCode,
+              cat.databaseName,
+              cat.schemaName,
+              t.tableFormat,
+              t.status,
+              (t.partitionKeys || []).join(' '),
+              (t.clusterKeys || []).join(' ')
+            ].join(' ').toLowerCase();
+            if (hay.indexOf(q) === -1) return false;
+          }
+          return true;
+        });
+      }
+
+      function renderActiveFilterTags() {
+        var bar = document.getElementById('activeFilterTagsBar');
+        var chips = [];
+        if ((state.filters.search || '').trim()) {
+          chips.push({ key: 'search', label: 'Search: "' + state.filters.search.trim() + '"' });
+        }
+        if (state.filters.status !== 'ALL') {
+          chips.push({ key: 'status', label: 'Hygiene: "' + state.filters.status + '"' });
+        }
+        if (state.filters.env !== 'ALL') {
+          chips.push({ key: 'env', label: 'Env: "' + state.filters.env + '"' });
+        }
+        if (state.filters.format !== 'ALL') {
+          chips.push({ key: 'format', label: 'Format: "' + state.filters.format + '"' });
+        }
+
+        if (!chips.length) {
+          bar.classList.add('hidden');
+          bar.innerHTML = '';
+          return;
+        }
+
+        bar.classList.remove('hidden');
+        bar.innerHTML =
+          '<span class="filter-bar-label">Active:</span>' +
+          chips.map(function (c) {
+            return '<span class="filter-chip">' + esc(c.label) +
+              '<button type="button" data-remove-filter="' + esc(c.key) + '" aria-label="Remove ' + esc(c.key) + ' filter"><i class="fas fa-times" aria-hidden="true"></i></button></span>';
+          }).join('') +
+          '<button type="button" id="btnClearAllFilters" class="clear-all-btn">' +
+            '<i class="fas fa-times-circle" aria-hidden="true"></i><span>Clear all</span>' +
+          '</button>';
+      }
+
+      function clearAllFilters() {
+        state.filters = { search: '', status: 'ALL', env: 'ALL', format: 'ALL' };
+        document.getElementById('hygieneSearchInput').value = '';
+        document.getElementById('envFilterSelect').value = 'ALL';
+        document.getElementById('formatFilterSelect').value = 'ALL';
+        document.querySelectorAll('.filter-pill').forEach(function (p) {
+          p.classList.toggle('active', p.getAttribute('data-status-filter') === 'ALL');
+        });
+        renderHygieneTable();
+      }
+      window.clearAllFilters = clearAllFilters;
+
+      function getStatusTagClass(status) {
+        if (status === 'COMPACTION_DUE') return 'tag-danger';
+        if (status === 'SNAPSHOT_AVAILABLE') return 'tag-info';
+        if (status === 'CLONED_ZERO_COPY') return 'tag-warning';
+        if (status === 'READ_ONLY') return 'tag-neutral';
+        return 'tag-success';
+      }
+
+      function renderHygieneTable() {
+        renderActiveFilterTags();
+        var rows = getFilteredTables();
+        var tbody = document.getElementById('hygieneTableBody');
+        var emptyEl = document.getElementById('hygieneEmptyState');
+
+        document.getElementById('hygieneSummaryCount').textContent = 'Showing ' + rows.length + ' of ' + state.tables.length + ' warehouse objects with Time-Travel & compaction telemetry';
+        document.getElementById('hygieneFilteredBadge').textContent = rows.length + ' matched';
+
+        if (!rows.length) {
+          tbody.innerHTML = '';
+          emptyEl.classList.remove('hidden');
+          return;
+        }
+        emptyEl.classList.add('hidden');
+
+        tbody.innerHTML = rows.map(function (t) {
+          var cat = resolveCatalog(t.catalogId);
+          var isReadOnly = t.tableFormat === 'SUITE_SHORTCUT';
+          var isView = t.tableFormat === 'VIEW';
+          var isTruncated = Boolean(state.simulatedTruncateMap[t.id]);
+          var activeBytes = isTruncated ? 0 : Number(t.compressedBytes || 0);
+          var ttBytes = Number(t.timeTravelBytes || 0);
+          var sumBytes = activeBytes + ttBytes;
+          var activePct = sumBytes > 0 ? Math.round((activeBytes / sumBytes) * 100) : 0;
+          var ttPct = sumBytes > 0 ? 100 - activePct : 0;
+
+          var envTagCls = cat.environment === 'PROD' ? 'tag-warning' : 'tag-info';
+          var vaultLine = t.externalVaultRef ? '<span class="tag tag-neutral mono" title="Encrypted Vault Reference"><i class="fas fa-key" aria-hidden="true"></i>vault://</span>' : '';
+          var cloneLine = cat.clonedFromCatalogId ? '<span class="tag tag-warning">Zero-Copy Clone</span>' : '';
+
+          var retDays = Number(cat.timeTravelRetentionDays || 0);
+          var retBadge = isView
+            ? '<span class="tag tag-neutral">Logical View</span>'
+            : isReadOnly
+              ? '<span class="tag tag-neutral">Canonical Mirror</span>'
+              : '<span class="tag ' + (retDays >= 14 ? 'tag-success' : 'tag-info') + ' tabular">' + retDays + ' days (0..90)</span>';
+          var coldSub = cat.layerType === 'STAGING'
+            ? 'Staging auto-expire: ' + (state.rules.expireStaging ? '14d rule' : 'Manual')
+            : cat.clonedFromCatalogId
+              ? 'Sandbox TTL: 48h remaining'
+              : isReadOnly ? 'No physical snapshots' : 'Snapshot delta tracked';
+
+          var healthNote = t.status === 'COMPACTION_DUE'
+            ? '18.4% small-file manifest skew'
+            : isTruncated
+              ? 'TRUNCATE simulated (0 live rows)'
+              : t.status === 'SNAPSHOT_AVAILABLE'
+                ? 'Ready for AS OF restore'
+                : t.status === 'CLONED_ZERO_COPY'
+                  ? '0 B physical delta blocks'
+                  : isReadOnly ? 'Read-only suite mirror' : 'Manifest depth healthy';
+
+          var keys = [].concat(t.partitionKeys || [], t.clusterKeys || []);
+          var keyHtml = keys.length
+            ? keys.slice(0, 3).map(function (k) { return '<span class="key-chip mono">' + esc(k) + '</span>'; }).join('')
+            : '<span style="font-size:12px;color:var(--muted);">Unpartitioned</span>';
+          var scaleHint = Number(t.rowCount || 0) > 10000000 ? '<div style="margin-top:4px;"><span class="tag tag-info tabular">&gt; 10M rows</span></div>' : '';
+
+          var domainAction = '';
+          if (t.status === 'COMPACTION_DUE') {
+            domainAction = '<button type="button" class="btn sm" data-row-compact="' + esc(t.id) + '" title="Run Iceberg partition compaction"><i class="fas fa-compress" aria-hidden="true"></i><span>Compact</span></button>';
+          } else if (!isView && !isReadOnly) {
+            domainAction = '<button type="button" class="btn sm" data-row-asof="' + esc(t.id) + '" title="Load into AS OF recovery console"><i class="fas fa-clock-rotate-left" aria-hidden="true"></i><span>AS OF</span></button>';
+          }
+
+          var editBtn = '<button type="button" class="btn sm" data-row-edit="' + esc(t.id) + '"' +
+            (isReadOnly ? ' disabled title="Read-only canonical suite mirror (DWH-003)"' : '') +
+            '><i class="fas fa-edit" aria-hidden="true"></i><span>Edit</span></button>';
+
+          var delBtn = '<button type="button" class="btn sm icon-only btn-delete-icon" data-row-delete="' + esc(t.id) + '" title="' +
+            (isReadOnly ? 'Read-only canonical suite mirror (DWH-003)' : 'Delete') + '" aria-label="Delete"' +
+            (isReadOnly ? ' disabled' : '') + '><i class="fas fa-trash-alt" aria-hidden="true"></i></button>';
+
+          return '<tr>' +
+            '<td>' +
+              '<a class="tbl-primary-link" href="#/table-detail/' + encodeURIComponent(t.id) + '" data-nav-table="' + esc(t.id) + '">' +
+                (isReadOnly ? '<i class="fas fa-lock" style="font-size:11px;color:var(--muted);" aria-hidden="true"></i>' : '') +
+                '<span>' + esc(t.tableName) + '</span>' +
+              '</a>' +
+              '<div class="tbl-ns-sub">' +
+                '<span class="mono">' + esc(cat.databaseName + '.' + cat.schemaName) + '</span>' +
+                '<span class="tag ' + envTagCls + '">' + esc(cat.environment) + '</span>' +
+                vaultLine + cloneLine +
+              '</div>' +
+            '</td>' +
+            '<td class="tabular">' +
+              '<div class="mini-ratio-bar" title="Active vs Time Travel">' +
+                '<div class="mini-ratio-active" style="width:' + activePct + '%"></div>' +
+                '<div class="mini-ratio-tt" style="width:' + ttPct + '%"></div>' +
+              '</div>' +
+              '<div style="font-weight:700;font-size:12.5px;">' + esc(formatBytes(activeBytes)) + ' <span style="color:var(--muted);font-weight:500;">active</span></div>' +
+              '<div style="font-size:11.5px;color:var(--muted);">' + esc(formatBytes(ttBytes)) + ' TT · ' + esc(formatRows(isTruncated ? 0 : t.rowCount)) + '</div>' +
+            '</td>' +
+            '<td>' +
+              retBadge +
+              '<div style="font-size:11.5px;color:var(--muted);margin-top:4px;">' + esc(coldSub) + '</div>' +
+            '</td>' +
+            '<td>' +
+              '<span class="tag ' + getStatusTagClass(isTruncated ? 'SNAPSHOT_AVAILABLE' : t.status) + '">' + esc(isTruncated ? 'TRUNCATE_SIMULATED' : t.status) + '</span>' +
+              '<div style="font-size:11.5px;color:var(--muted);margin-top:4px;">' + esc(healthNote) + '</div>' +
+            '</td>' +
+            '<td>' +
+              '<div class="key-chips">' + keyHtml + '</div>' +
+              scaleHint +
+            '</td>' +
+            '<td>' +
+              '<div class="actions-cell">' + domainAction + editBtn + delBtn + '</div>' +
+            '</td>' +
+          '</tr>';
+        }).join('');
+      }
+
+      function renderAdvisorRail() {
+        var list = document.getElementById('advisorList');
+        var cards = [];
+        var clk = state.tables.find(function (t) { return t.tableName === 'clickstream_events'; });
+        if (clk && clk.status === 'COMPACTION_DUE') {
+          cards.push({
+            urgent: true,
+            title: 'Iceberg Compaction Due: clickstream_events',
+            badge: 'DWH-007 · 482.19M rows',
+            desc: 'Rewrite fragmented event_date Parquet files and expire stale Iceberg manifests (~1.67 GB Time-Travel savings).',
+            btnHtml: '<button type="button" class="btn sm primary" data-advisor-compact="' + esc(clk.id) + '" style="color: #ffffff !important;"><i class="fas fa-compress" aria-hidden="true"></i><span>Run Iceberg Compaction</span></button>'
+          });
+        }
+
+        var inv = state.tables.find(function (t) { return t.tableName === 'fin_invoices'; });
+        var qSpill = state.queries.find(function (q) { return Number(q.bytesSpilled || 0) > 0; });
+        var hasAcctCluster = inv && Array.isArray(inv.clusterKeys) && inv.clusterKeys.indexOf('account_id') !== -1;
+        if (inv && !hasAcctCluster) {
+          cards.push({
+            urgent: false,
+            title: 'Eliminate 1.20 GB Spill on fin_invoices',
+            badge: 'DWH-018 · ' + esc((qSpill && qSpill.recordCode) || 'QRY-99412'),
+            desc: 'Add account_id as leading cluster key on PROD_WAREHOUSE.MARTS.fin_invoices to resolve HashJoin disk spill.',
+            btnHtml: '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+              '<button type="button" class="btn sm" data-advisor-cluster="' + esc(inv.id) + '"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i><span>Apply Clustering Key</span></button>' +
+              (qSpill ? '<a class="btn sm quiet" href="#/query-profile-detail/' + encodeURIComponent(qSpill.id) + '">Inspect QRY-99412</a>' : '') +
+            '</div>'
+          });
+        }
+
+        document.getElementById('advisorPendingCount').textContent = cards.length + (cards.length === 1 ? ' Hint' : ' Hints');
+        if (!cards.length) {
+          list.innerHTML = '<div class="advisor-item"><strong style="font-size:12.5px;">All Partitions &amp; Clustering Optimal</strong><span style="font-size:12px;color:var(--muted);">Zero pending Iceberg compactions or high-spill join hints.</span></div>';
+          return;
+        }
+
+        list.innerHTML = cards.map(function (c) {
+          return '<div class="advisor-item' + (c.urgent ? ' urgent' : '') + '">' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">' +
+              '<strong style="font-size:12.5px;">' + esc(c.title) + '</strong>' +
+              '<span class="tag ' + (c.urgent ? 'tag-danger' : 'tag-info') + '">' + c.badge + '</span>' +
+            '</div>' +
+            '<div style="font-size:12px;color:var(--muted);line-height:1.4;">' + esc(c.desc) + '</div>' +
+            c.btnHtml +
+          '</div>';
+        }).join('');
+      }
+
+      function renderAuditTrail() {
+        var list = document.getElementById('hygieneAuditList');
+        list.innerHTML = state.auditTrail.slice(0, 6).map(function (a) {
+          return '<div class="audit-entry">' +
+            '<div class="audit-entry-top">' +
+              '<span class="tag tag-info">' + esc(a.tag) + '</span>' +
+              '<span class="tabular" style="font-size:11px;color:var(--muted);">' + esc(a.time) + '</span>' +
+            '</div>' +
+            '<strong class="mono" style="font-size:11.5px;">' + esc(a.target) + '</strong>' +
+            '<span style="color:var(--muted);line-height:1.35;">' + esc(a.detail) + '</span>' +
+          '</div>';
+        }).join('');
+      }
+
+      function renderAll() {
+        renderPulseStrip();
+        renderTimeTravelConsole();
+        renderHygieneTable();
+        renderAdvisorRail();
+        renderAuditTrail();
+      }
+
+      function pushAuditEntry(tag, target, detail, command) {
+        var now = new Date().toISOString().slice(11, 16) + ' UTC';
+        state.auditTrail.unshift({
+          id: 'aud-' + Date.now(),
+          command: command || 'dat.warehouse.storage_hygiene',
+          target: target,
+          detail: detail,
+          actor: 'Warehouse Admin',
+          time: now,
+          tag: tag
+        });
+        renderAuditTrail();
+      }
+
+      function openRestoreDialog() {
+        var tbl = state.tables.find(function (t) { return t.id === state.selectedTableId; });
+        if (!tbl) return;
+        var cat = resolveCatalog(tbl.catalogId);
+        var snapshots = getSnapshotsForTable(tbl);
+        var activeSnap = snapshots.find(function (s) { return s.id === state.selectedSnapshotId; }) || snapshots[0];
+        var isTruncated = Boolean(state.simulatedTruncateMap[tbl.id]);
+        var liveRows = isTruncated ? 0 : Number(tbl.rowCount || 0);
+        var targetDate = state.customAsOfIso ? new Date(state.customAsOfIso) : activeSnap.timestamp;
+
+        document.getElementById('modalRestoreTableFull').textContent = getQualifiedName(tbl);
+        document.getElementById('modalRestoreSnapshotId').textContent = activeSnap.id;
+        document.getElementById('modalRestoreAsOfLabel').textContent = formatUtcShort(targetDate);
+        document.getElementById('modalCurrentRows').textContent = formatExactRows(liveRows);
+        document.getElementById('modalCurrentVersion').textContent = 'v' + (tbl.version || 1);
+        document.getElementById('modalTargetRows').textContent = formatExactRows(activeSnap.rowCount);
+        document.getElementById('modalIdempotencyTag').textContent = 'idem-tt-' + (tbl.recordCode || 'tbl').toLowerCase() + '-v' + (tbl.version || 1);
+
+        var isProd = cat.environment === 'PROD';
+        var typedWrap = document.getElementById('restoreTypedConfirmWrap');
+        var typedInput = document.getElementById('restoreTypedConfirmInput');
+        var okBtn = document.getElementById('rapiderConfirmOkBtn');
+        document.getElementById('restoreRequiredNameLabel').textContent = tbl.tableName;
+        typedInput.value = '';
+        if (isProd) {
+          typedWrap.classList.remove('hidden');
+          okBtn.disabled = true;
+        } else {
+          typedWrap.classList.add('hidden');
+          okBtn.disabled = false;
+        }
+
+        document.getElementById('restoreConfirmDialog').showModal();
+      }
+
+      function openEditPolicyDialog(tableId) {
+        var tbl = state.tables.find(function (t) { return t.id === tableId; });
+        if (!tbl || tbl.tableFormat === 'SUITE_SHORTCUT') return;
+        var cat = resolveCatalog(tbl.catalogId);
+        state.editingTableId = tbl.id;
+        document.getElementById('editPolicyTableDisplay').value = getQualifiedName(tbl);
+        document.getElementById('editRetentionDaysInput').value = Number(cat.timeTravelRetentionDays != null ? cat.timeTravelRetentionDays : 14);
+        document.getElementById('editStatusSelect').value = ['HEALTHY', 'SNAPSHOT_AVAILABLE', 'COMPACTION_DUE', 'CLONED_ZERO_COPY'].indexOf(tbl.status) > -1 ? tbl.status : 'HEALTHY';
+        document.getElementById('editPartitionKeysInput').value = (tbl.partitionKeys || []).join(', ');
+        document.getElementById('editClusterKeysInput').value = (tbl.clusterKeys || []).join(', ');
+        document.getElementById('editPolicyDialog').showModal();
+      }
+
+      function openConfirmActionDialog(opts) {
+        state.pendingAction = opts;
+        document.getElementById('confirmActionTitle').textContent = opts.title || 'Confirm Action';
+        document.getElementById('confirmActionMessage').textContent = opts.message || '';
+        var okBtn = document.getElementById('btnOkConfirmAction');
+        okBtn.textContent = opts.okText || 'Confirm';
+        okBtn.className = 'btn ' + (opts.isDanger ? 'danger' : 'primary');
+        okBtn.style.setProperty('color', '#ffffff', 'important');
+
+        var typedWrap = document.getElementById('confirmActionTypedWrap');
+        var typedInput = document.getElementById('confirmActionTypedInput');
+        typedInput.value = '';
+        if (opts.requireTyped) {
+          document.getElementById('confirmActionRequiredText').textContent = opts.requireTyped;
+          typedWrap.classList.remove('hidden');
+          okBtn.disabled = true;
+        } else {
+          typedWrap.classList.add('hidden');
+          okBtn.disabled = false;
+        }
+
+        document.getElementById('confirmActionDialog').showModal();
+      }
+
+      async function executeCompaction(tableId) {
+        var tbl = state.tables.find(function (t) { return t.id === tableId; });
+        if (!tbl) return;
+        var oldTt = Number(tbl.timeTravelBytes || 0);
+        var reclaimed = Math.round(oldTt * 0.38);
+        var newTt = Math.max(0, oldTt - reclaimed);
+        var nextVersion = Number(tbl.version || 1) + 1;
+
+        tbl.status = 'HEALTHY';
+        tbl.timeTravelBytes = newTt;
+        tbl.version = nextVersion;
+        tbl.lastRefreshedAt = new Date().toISOString();
+        renderAll();
+
+        if (window.rapiderApi && typeof window.rapiderApi.updateById === 'function') {
+          try {
+            await window.rapiderApi.updateById('DatWarehouseTable', tbl.id, {
+              status: 'HEALTHY',
+              timeTravelBytes: newTt,
+              version: nextVersion,
+              lastRefreshedAt: tbl.lastRefreshedAt
+            });
+            clearSWR('DatWarehouseTable');
+          } catch (_) {}
+        }
+
+        pushAuditEntry('COMPACTED', getQualifiedName(tbl), 'Compacted Iceberg manifests & reclaimed ' + formatBytes(reclaimed) + ' bloat', 'dat.warehouse.table.refreshed.v1');
+        toast('Compacted ' + tbl.tableName + ' (' + formatBytes(reclaimed) + ' reclaimed; emitted dat.warehouse.table.refreshed.v1)', 'success');
+      }
+
+      async function applyClusteringHint(tableId) {
+        var tbl = state.tables.find(function (t) { return t.id === tableId; });
+        if (!tbl) return;
+        var nextKeys = ['account_id'].concat((tbl.clusterKeys || []).filter(function (k) { return k !== 'account_id'; }));
+        var nextVer = Number(tbl.version || 1) + 1;
+        tbl.clusterKeys = nextKeys;
+        tbl.version = nextVer;
+        renderAll();
+
+        if (window.rapiderApi && typeof window.rapiderApi.updateById === 'function') {
+          try {
+            await window.rapiderApi.updateById('DatWarehouseTable', tbl.id, {
+              clusterKeys: nextKeys,
+              version: nextVer
+            });
+            clearSWR('DatWarehouseTable');
+          } catch (_) {}
+        }
+
+        pushAuditEntry('CLUSTERING', getQualifiedName(tbl), 'Applied leading cluster key (account_id) per QRY-99412 spill hint', 'dat.warehouse.schema.altered.v1');
+        toast('Updated clustering keys on ' + tbl.tableName + ' to (' + nextKeys.join(', ') + ')', 'success');
+      }
+
+      function computeAskRapiderSummary(question) {
+        var compDue = state.tables.filter(function (t) { return t.status === 'COMPACTION_DUE'; });
+        var totalTt = state.tables.reduce(function (s, t) { return s + Number(t.timeTravelBytes || 0); }, 0);
+        var stg = state.tables.find(function (t) { return t.tableName === 'stg_stripe_payments'; });
+        return '<strong>Grounded Storage &amp; Time-Travel Analysis</strong>' +
+          '<ul>' +
+            '<li><strong>Time-Travel Recovery Ready:</strong> <span class="mono">' + esc(stg ? getQualifiedName(stg) : 'PROD_WAREHOUSE.STAGING.stg_stripe_payments') + '</span> holds <span class="tabular">' + esc(formatBytes(stg ? stg.timeTravelBytes : totalTt)) + '</span> across 14-day snapshots for instant <span class="mono">AS OF</span> rollback.</li>' +
+            '<li><strong>Compaction Priority (DWH-007):</strong> ' + (compDue.length ? '<span class="mono">' + esc(compDue.map(function (t) { return t.tableName; }).join(', ')) + '</span> shows manifest skew across <span class="tabular">' + esc(formatRows(compDue[0].rowCount)) + '</span>. Running Iceberg compaction reclaims ~38% of its Time-Travel bloat.' : 'All Apache Iceberg and columnar tables are compacted.') + '</li>' +
+            '<li><strong>Total Snapshot Footprint:</strong> <span class="tabular">' + esc(formatBytes(totalTt)) + '</span> retained across <span class="tabular">' + state.tables.length + '</span> catalog objects (Prompt: "' + esc(question) + '").</li>' +
+          '</ul>';
+      }
+
+      // Bind DOM Events
+      document.getElementById('asOfTableSelect').addEventListener('change', function (e) {
+        state.selectedTableId = e.target.value;
+        state.selectedSnapshotId = null;
+        state.customAsOfIso = null;
+        renderTimeTravelConsole();
+      });
+
+      document.getElementById('asOfDatetimeInput').addEventListener('change', function (e) {
+        if (e.target.value) {
+          state.customAsOfIso = e.target.value + ':00Z';
+          renderTimeTravelConsole();
+        }
+      });
+
+      document.querySelector('.preset-row').addEventListener('click', function (e) {
+        var btn = e.target.closest('.preset-pill');
+        if (!btn || btn.disabled) return;
+        state.selectedOffsetMin = Number(btn.getAttribute('data-offset-min'));
+        state.selectedSnapshotId = null;
+        state.customAsOfIso = null;
+        renderTimeTravelConsole();
+      });
+
+      document.getElementById('snapshotTimeline').addEventListener('click', function (e) {
+        var node = e.target.closest('.snap-node');
+        if (!node) return;
+        state.selectedSnapshotId = node.getAttribute('data-snap-id');
+        state.selectedOffsetMin = Number(node.getAttribute('data-offset-min'));
+        state.customAsOfIso = null;
+        renderTimeTravelConsole();
+      });
+
+      document.getElementById('btnCopyAsOfSql').addEventListener('click', function () {
+        var txt = document.getElementById('asOfSqlPreview').textContent || '';
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).catch(function () {});
+        }
+        toast('Copied AS OF Time-Travel SQL to clipboard', 'success');
+      });
+
+      document.getElementById('btnSimulateTruncate').addEventListener('click', function () {
+        var id = state.selectedTableId;
+        if (!id) return;
+        state.simulatedTruncateMap[id] = !state.simulatedTruncateMap[id];
+        var tbl = state.tables.find(function (t) { return t.id === id; });
+        if (state.simulatedTruncateMap[id]) {
+          toast('Simulated accidental TRUNCATE on ' + (tbl ? tbl.tableName : 'table') + ' — ready for AS OF restore', 'warning');
+        } else {
+          toast('Cleared truncate simulation', 'info');
+        }
+        renderTimeTravelConsole();
+        renderHygieneTable();
+      });
+
+      document.getElementById('btnOpenRestoreModal').addEventListener('click', openRestoreDialog);
+      document.getElementById('btnCloseRestoreDialog').addEventListener('click', function () { document.getElementById('restoreConfirmDialog').close(); });
+      document.getElementById('btnCancelRestoreDialog').addEventListener('click', function () { document.getElementById('restoreConfirmDialog').close(); });
+
+      document.getElementById('restoreTypedConfirmInput').addEventListener('input', function (e) {
+        var req = document.getElementById('restoreRequiredNameLabel').textContent;
+        document.getElementById('rapiderConfirmOkBtn').disabled = e.target.value.trim() !== req;
+      });
+
+      document.getElementById('restoreConfirmForm').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        var tbl = state.tables.find(function (t) { return t.id === state.selectedTableId; });
+        if (!tbl) return;
+        var okBtn = document.getElementById('rapiderConfirmOkBtn');
+        var origHtml = okBtn.innerHTML;
+        okBtn.disabled = true;
+        okBtn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i><span>Restoring...</span>';
+
+        try {
+          var snapshots = getSnapshotsForTable(tbl);
+          var activeSnap = snapshots.find(function (s) { return s.id === state.selectedSnapshotId; }) || snapshots[0];
+          var nextVersion = Number(tbl.version || 1) + 1;
+          state.simulatedTruncateMap[tbl.id] = false;
+          tbl.rowCount = activeSnap.rowCount;
+          tbl._baselineRowCount = activeSnap.rowCount;
+          tbl.version = nextVersion;
+          tbl.status = 'HEALTHY';
+          tbl.lastRefreshedAt = new Date().toISOString();
+
+          if (window.rapiderApi && typeof window.rapiderApi.updateById === 'function') {
+            try {
+              await window.rapiderApi.updateById('DatWarehouseTable', tbl.id, {
+                rowCount: activeSnap.rowCount,
+                version: nextVersion,
+                status: 'HEALTHY',
+                lastRefreshedAt: tbl.lastRefreshedAt
+              });
+              clearSWR('DatWarehouseTable');
+            } catch (_) {}
+          }
+
+          document.getElementById('restoreConfirmDialog').close();
+          pushAuditEntry('RESTORED', getQualifiedName(tbl), 'Restored ' + formatExactRows(activeSnap.rowCount) + ' from ' + activeSnap.id + ' (AS OF)', 'dat.warehouse.restoreTableTimeTravel');
+          toast('Restored ' + tbl.tableName + ' (' + formatExactRows(activeSnap.rowCount) + ' intact; emitted dat.warehouse.table.refreshed.v1)', 'success');
+          renderAll();
+        } finally {
+          okBtn.disabled = false;
+          okBtn.innerHTML = origHtml;
+        }
+      });
+
+      // Hygiene table filters
+      document.getElementById('hygieneSearchInput').addEventListener('input', function (e) {
+        state.filters.search = e.target.value;
+        renderHygieneTable();
+      });
+
+      document.getElementById('envFilterSelect').addEventListener('change', function (e) {
+        state.filters.env = e.target.value;
+        renderHygieneTable();
+      });
+
+      document.getElementById('formatFilterSelect').addEventListener('change', function (e) {
+        state.filters.format = e.target.value;
+        renderHygieneTable();
+      });
+
+      document.querySelector('.pill-group').addEventListener('click', function (e) {
+        var btn = e.target.closest('.filter-pill');
+        if (!btn) return;
+        state.filters.status = btn.getAttribute('data-status-filter');
+        document.querySelectorAll('.filter-pill').forEach(function (p) {
+          p.classList.toggle('active', p === btn);
+        });
+        renderHygieneTable();
+      });
+
+      document.getElementById('activeFilterTagsBar').addEventListener('click', function (e) {
+        var rm = e.target.closest('[data-remove-filter]');
+        if (rm) {
+          var key = rm.getAttribute('data-remove-filter');
+          if (key === 'search') {
+            state.filters.search = '';
+            document.getElementById('hygieneSearchInput').value = '';
+          } else if (key === 'status') {
+            state.filters.status = 'ALL';
+            document.querySelectorAll('.filter-pill').forEach(function (p) {
+              p.classList.toggle('active', p.getAttribute('data-status-filter') === 'ALL');
+            });
+          } else if (key === 'env') {
+            state.filters.env = 'ALL';
+            document.getElementById('envFilterSelect').value = 'ALL';
+          } else if (key === 'format') {
+            state.filters.format = 'ALL';
+            document.getElementById('formatFilterSelect').value = 'ALL';
+          }
+          renderHygieneTable();
+          return;
+        }
+        if (e.target.closest('#btnClearAllFilters')) {
+          clearAllFilters();
+        }
+      });
+
+      document.getElementById('btnEmptyClearFilters').addEventListener('click', clearAllFilters);
+
+      document.getElementById('btnFocusCompaction').addEventListener('click', function () {
+        state.filters.status = 'COMPACTION_DUE';
+        document.querySelectorAll('.filter-pill').forEach(function (p) {
+          p.classList.toggle('active', p.getAttribute('data-status-filter') === 'COMPACTION_DUE');
+        });
+        renderHygieneTable();
+      });
+
+      document.getElementById('btnFocusSnapshotTables').addEventListener('click', function () {
+        state.filters.status = 'SNAPSHOT_AVAILABLE';
+        document.querySelectorAll('.filter-pill').forEach(function (p) {
+          p.classList.toggle('active', p.getAttribute('data-status-filter') === 'SNAPSHOT_AVAILABLE');
+        });
+        renderHygieneTable();
+      });
+
+      // Row actions delegation
+      document.getElementById('hygieneTableBody').addEventListener('click', function (e) {
+        var navLink = e.target.closest('[data-nav-table]');
+        if (navLink) {
+          var tid = navLink.getAttribute('data-nav-table');
+          if (window.rapiderApi && typeof window.rapiderApi.navigate === 'function') {
+            e.preventDefault();
+            window.rapiderApi.navigate(['table-detail', tid]);
+          }
+          return;
+        }
+
+        var asOfBtn = e.target.closest('[data-row-asof]');
+        if (asOfBtn) {
+          state.selectedTableId = asOfBtn.getAttribute('data-row-asof');
+          state.selectedSnapshotId = null;
+          state.customAsOfIso = null;
+          renderTimeTravelConsole();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          toast('Loaded table into AS OF recovery console', 'info');
+          return;
+        }
+
+        var compBtn = e.target.closest('[data-row-compact]');
+        if (compBtn) {
+          var cid = compBtn.getAttribute('data-row-compact');
+          var tblC = state.tables.find(function (t) { return t.id === cid; });
+          openConfirmActionDialog({
+            title: 'Run Apache Iceberg Partition Compaction',
+            message: 'Compact small Parquet files and optimize manifest depth on ' + (tblC ? getQualifiedName(tblC) : 'table') + '? Active queries remain uninterrupted.',
+            okText: 'Compact Partitions',
+            isDanger: false,
+            onConfirm: function () { return executeCompaction(cid); }
+          });
+          return;
+        }
+
+        var editBtn = e.target.closest('[data-row-edit]');
+        if (editBtn && !editBtn.disabled) {
+          openEditPolicyDialog(editBtn.getAttribute('data-row-edit'));
+          return;
+        }
+
+        var delBtn = e.target.closest('[data-row-delete]');
+        if (delBtn && !delBtn.disabled) {
+          var did = delBtn.getAttribute('data-row-delete');
+          var tblD = state.tables.find(function (t) { return t.id === did; });
+          if (!tblD) return;
+          var catD = resolveCatalog(tblD.catalogId);
+          openConfirmActionDialog({
+            title: 'Drop Table & Archive Snapshots',
+            message: 'Are you sure you want to drop "' + getQualifiedName(tblD) + '"? Recoverable Time-Travel blocks remain available for ' + (catD.timeTravelRetentionDays || 14) + ' days.',
+            okText: 'Drop Table',
+            isDanger: true,
+            requireTyped: catD.environment === 'PROD' ? tblD.tableName : null,
+            onConfirm: async function () {
+              state.tables = state.tables.filter(function (x) { return x.id !== did; });
+              if (window.rapiderApi && typeof window.rapiderApi.deleteById === 'function') {
+                try {
+                  await window.rapiderApi.deleteById('DatWarehouseTable', did);
+                  clearSWR('DatWarehouseTable');
+                } catch (_) {}
+              }
+              pushAuditEntry('DROPPED', getQualifiedName(tblD), 'Table dropped (recoverable within ' + (catD.timeTravelRetentionDays || 14) + 'd Time Travel)', 'dat.warehouse.schema.altered.v1');
+              toast('Dropped ' + tblD.tableName + ' (Time Travel retained)', 'success');
+              renderAll();
+            }
+          });
+        }
+      });
+
+      // Edit policy dialog
+      document.getElementById('btnCloseEditPolicy').addEventListener('click', function () { document.getElementById('editPolicyDialog').close(); });
+      document.getElementById('btnCancelEditPolicy').addEventListener('click', function () { document.getElementById('editPolicyDialog').close(); });
+
+      document.getElementById('editPolicyForm').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        var tbl = state.tables.find(function (t) { return t.id === state.editingTableId; });
+        if (!tbl) return;
+        var cat = resolveCatalog(tbl.catalogId);
+        var saveBtn = document.getElementById('btnSaveEditPolicy');
+        var origHtml = saveBtn.innerHTML;
+        saveBtn.disabled = true;
+        saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i><span>Saving...</span>';
+
+        try {
+          var retDays = Math.max(0, Math.min(90, Number(document.getElementById('editRetentionDaysInput').value || 14)));
+          var nextStatus = document.getElementById('editStatusSelect').value;
+          var partKeys = document.getElementById('editPartitionKeysInput').value.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+          var clustKeys = document.getElementById('editClusterKeysInput').value.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+
+          cat.timeTravelRetentionDays = retDays;
+          tbl.status = nextStatus;
+          tbl.partitionKeys = partKeys;
+          tbl.clusterKeys = clustKeys;
+          tbl.version = Number(tbl.version || 1) + 1;
+
+          if (window.rapiderApi && typeof window.rapiderApi.updateById === 'function') {
+            try {
+              await window.rapiderApi.updateById('DatDatabaseCatalog', cat.id, { timeTravelRetentionDays: retDays });
+              await window.rapiderApi.updateById('DatWarehouseTable', tbl.id, {
+                status: nextStatus,
+                partitionKeys: partKeys,
+                clusterKeys: clustKeys,
+                version: tbl.version
+              });
+              clearSWR('DatDatabaseCatalog');
+              clearSWR('DatWarehouseTable');
+            } catch (_) {}
+          }
+
+          document.getElementById('editPolicyDialog').close();
+          pushAuditEntry('POLICY_SAVED', getQualifiedName(tbl), 'Retention set to ' + retDays + 'd; cluster keys (' + (clustKeys.join(', ') || 'none') + ')', 'dat.warehouse.schema.altered.v1');
+          toast('Updated retention (' + retDays + 'd) and clustering on ' + tbl.tableName, 'success');
+          renderAll();
+        } finally {
+          saveBtn.disabled = false;
+          saveBtn.innerHTML = origHtml;
+        }
+      });
+
+      // Advisor & Rail actions
+      document.getElementById('advisorList').addEventListener('click', function (e) {
+        var compBtn = e.target.closest('[data-advisor-compact]');
+        if (compBtn) {
+          var cid = compBtn.getAttribute('data-advisor-compact');
+          var tbl = state.tables.find(function (t) { return t.id === cid; });
+          openConfirmActionDialog({
+            title: 'Execute Iceberg Manifest Compaction',
+            message: 'Compact skewed event_date partitions on ' + (tbl ? getQualifiedName(tbl) : 'clickstream_events') + ' and reclaim ~38% Time-Travel manifest overhead?',
+            okText: 'Run Compaction',
+            isDanger: false,
+            onConfirm: function () { return executeCompaction(cid); }
+          });
+          return;
+        }
+        var clustBtn = e.target.closest('[data-advisor-cluster]');
+        if (clustBtn) {
+          applyClusteringHint(clustBtn.getAttribute('data-advisor-cluster'));
+        }
+      });
+
+      document.querySelectorAll('[data-rule-toggle]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var key = btn.getAttribute('data-rule-toggle');
+          state.rules[key] = !state.rules[key];
+          btn.classList.toggle('on', state.rules[key]);
+          btn.setAttribute('aria-pressed', String(state.rules[key]));
+          renderPulseStrip();
+          renderHygieneTable();
+          toast('Updated cold-staging automation rule', 'info');
+        });
+      });
+
+      function runColdArchivalFlow() {
+        openConfirmActionDialog({
+          title: 'Archive Cold Staging & Expired Snapshots',
+          message: 'Sweep expired #098 STAGING history older than 14 days and vacuum unreferenced Iceberg manifests? Active production tables remain untouched.',
+          okText: 'Archive Cold Staging',
+          isDanger: false,
+          onConfirm: async function () {
+            var reclaimed = 0;
+            state.tables.forEach(function (t) {
+              var cat = resolveCatalog(t.catalogId);
+              if (cat.layerType === 'STAGING' && Number(t.timeTravelBytes || 0) > 0) {
+                var cut = Math.round(Number(t.timeTravelBytes) * 0.25);
+                t.timeTravelBytes = Number(t.timeTravelBytes) - cut;
+                reclaimed += cut;
+              }
+            });
+            pushAuditEntry('COLD_ARCHIVAL', 'PROD_WAREHOUSE.STAGING', 'Archived transient staging blocks and vacuumed ' + formatBytes(reclaimed), 'dat.warehouse.storage_hygiene');
+            toast('Cold-staging archival complete: ' + formatBytes(reclaimed) + ' reclaimed', 'success');
+            renderAll();
+          }
+        });
+      }
+
+      document.getElementById('btnArchiveColdStaging').addEventListener('click', runColdArchivalFlow);
+      document.getElementById('btnRunHygieneSweep').addEventListener('click', function () {
+        var clk = state.tables.find(function (t) { return t.status === 'COMPACTION_DUE'; });
+        openConfirmActionDialog({
+          title: 'Run Full Warehouse Storage Hygiene Sweep',
+          message: 'Execute Iceberg compaction on ' + (clk ? clk.tableName : 'eligible tables') + ' and archive cold staging snapshots past retention?',
+          okText: 'Run Hygiene Sweep',
+          isDanger: false,
+          onConfirm: async function () {
+            if (clk) await executeCompaction(clk.id);
+            state.tables.forEach(function (t) {
+              var cat = resolveCatalog(t.catalogId);
+              if (cat.layerType === 'STAGING' && Number(t.timeTravelBytes || 0) > 0) {
+                t.timeTravelBytes = Math.round(Number(t.timeTravelBytes) * 0.75);
+              }
+            });
+            pushAuditEntry('HYGIENE_SWEEP', 'WORKSPACE', 'Completed Iceberg compaction & cold-staging sweep', 'dat.warehouse.storage_hygiene');
+            toast('Full storage hygiene sweep completed', 'success');
+            renderAll();
+          }
+        });
+      });
+
+      // Confirm Action Dialog handlers
+      document.getElementById('btnCloseConfirmAction').addEventListener('click', function () { document.getElementById('confirmActionDialog').close(); });
+      document.getElementById('btnCancelConfirmAction').addEventListener('click', function () { document.getElementById('confirmActionDialog').close(); });
+      document.getElementById('confirmActionTypedInput').addEventListener('input', function (e) {
+        var req = state.pendingAction && state.pendingAction.requireTyped;
+        if (req) {
+          document.getElementById('btnOkConfirmAction').disabled = e.target.value.trim() !== req;
+        }
+      });
+
+      document.getElementById('confirmActionForm').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        if (!state.pendingAction || typeof state.pendingAction.onConfirm !== 'function') return;
+        var okBtn = document.getElementById('btnOkConfirmAction');
+        var origText = okBtn.textContent;
+        okBtn.disabled = true;
+        okBtn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i><span>Processing...</span>';
+        try {
+          await state.pendingAction.onConfirm();
+          document.getElementById('confirmActionDialog').close();
+        } finally {
+          okBtn.disabled = false;
+          okBtn.textContent = origText;
+          state.pendingAction = null;
+        }
+      });
+
+      // Ask Rapider dialog
+      document.getElementById('btnAskRapider').addEventListener('click', function () {
+        var promptTxt = 'Summarize Time-Travel snapshot readiness for stg_stripe_payments, Iceberg compaction debt on clickstream_events, and cold-staging bytes eligible for cleanup.';
+        document.getElementById('askRapiderInput').value = promptTxt;
+        document.getElementById('askRapiderAnswer').innerHTML = computeAskRapiderSummary(promptTxt);
+        document.getElementById('askRapiderDialog').showModal();
+      });
+
+      document.getElementById('btnCloseAskRapider').addEventListener('click', function () { document.getElementById('askRapiderDialog').close(); });
+      document.getElementById('btnCloseAskRapiderFoot').addEventListener('click', function () { document.getElementById('askRapiderDialog').close(); });
+      document.getElementById('btnSendAskRapider').addEventListener('click', function () {
+        var q = document.getElementById('askRapiderInput').value.trim() || 'Summarize storage lifecycle';
+        if (window.rapiderApi && typeof window.rapiderApi.broadcast === 'function') {
+          window.rapiderApi.broadcast('RAPIDER_AI_ASSISTANT_QUERY', {
+            appSlug: 'data-warehouse-and-analytics-platform',
+            route: 'storage-lifecycle',
+            prompt: q
+          });
+        }
+        document.getElementById('askRapiderAnswer').innerHTML = computeAskRapiderSummary(q);
+      });
+
+      loadData();
+    })();
+  </script>
+</body>
+</html>

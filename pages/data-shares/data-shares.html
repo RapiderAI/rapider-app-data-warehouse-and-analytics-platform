@@ -82,7 +82,7 @@
     }
 
     .shell.sidebar-collapsed {
-      grid-template-columns: 68px minmax(0, 1fr);
+      grid-template-columns: 68px minmax(0, 1fr) !important;
     }
 
     .sidebar {
@@ -1141,6 +1141,29 @@
       font-size: 12px;
     }
 
+    .audit-meta-box {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 10px 11px;
+      border-radius: 9px;
+      background: var(--subtle-surface);
+      border: 1px solid var(--border);
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .audit-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .audit-meta-row strong {
+      color: var(--ink);
+    }
+
     .steward-queue-item {
       border: 1px solid #eed6ad;
       background: #fffcf6;
@@ -1480,7 +1503,7 @@
       }
     }
   </style>
-  <style data-stage1-host-fix>
+        <style data-stage1-host-fix>
     html, body { margin: 0; width: 100%; min-height: 100vh; }
     .shade, #sidebarOverlay, .sidebar-overlay { display: none !important; }
     .frame { width: 100% !important; container-type: normal !important; }
@@ -1802,7 +1825,7 @@
   </div>
 
   <!-- Create / Edit Data Share Modal -->
-  <dialog class="rapider-dialog" id="shareEditorModal" aria-labelledby="shareEditorTitle">
+  <dialog class="rapider-dialog" id="shareEditorModal" closedby="any" aria-labelledby="shareEditorTitle">
     <form id="shareEditorForm" data-save-form>
       <div class="dialog-head">
         <div>
@@ -1881,7 +1904,7 @@
   </dialog>
 
   <!-- Steward Decision Modal (AC-11 Guarded Command) -->
-  <dialog class="rapider-dialog" id="stewardDecisionModal" aria-labelledby="stewardDecisionTitle">
+  <dialog class="rapider-dialog" id="stewardDecisionModal" closedby="any" aria-labelledby="stewardDecisionTitle">
     <div class="dialog-head">
       <div>
         <h2 class="dialog-title" id="stewardDecisionTitle">Data Steward Clean-Room Review</h2>
@@ -1922,7 +1945,7 @@
   </dialog>
 
   <!-- Custom Confirm Modal (Revoke / Delete) -->
-  <dialog class="rapider-dialog" id="rapiderConfirmModal" aria-labelledby="confirmModalTitle">
+  <dialog class="rapider-dialog" id="rapiderConfirmModal" closedby="any" aria-labelledby="confirmModalTitle">
     <div class="dialog-head">
       <h2 class="dialog-title" id="confirmModalTitle">Confirm Action</h2>
       <button type="button" class="btn icon-only quiet" id="rapiderConfirmCloseBtn" aria-label="Close confirmation">
@@ -1939,7 +1962,7 @@
   </dialog>
 
   <!-- Ask Rapider Governance AI Modal -->
-  <dialog class="rapider-dialog" id="askRapiderModal" aria-labelledby="askModalTitle">
+  <dialog class="rapider-dialog" id="askRapiderModal" closedby="any" aria-labelledby="askModalTitle">
     <div class="dialog-head">
       <h2 class="dialog-title" id="askModalTitle">Ask Rapider — Clean-Room &amp; Sharing Governance</h2>
       <button type="button" class="btn icon-only quiet" id="askRapiderCloseBtn" aria-label="Close Ask Rapider">
@@ -1992,22 +2015,6 @@
         const target = ev.target && ev.target.closest ? ev.target : null;
         if (!target) return;
 
-        const collapseBtn = target.closest('.sidebar-collapse-btn');
-        if (collapseBtn) {
-          ev.preventDefault();
-          ev.stopPropagation();
-          setCollapsed(true);
-          return;
-        }
-
-        const expandBtn = target.closest('[data-action="expand-sidebar"]');
-        if (expandBtn && sidebar && sidebar.classList.contains('sidebar-collapsed')) {
-          ev.preventDefault();
-          ev.stopPropagation();
-          setCollapsed(false);
-          return;
-        }
-
         const menuBtn = target.closest('[data-action="menu"]');
         if (menuBtn && sidebar) {
           ev.preventDefault();
@@ -2021,6 +2028,22 @@
           ev.preventDefault();
           sidebar.classList.remove('mobile-open');
           if (shade) shade.classList.remove('visible');
+          return;
+        }
+
+        const collapseBtn = target.closest('.sidebar-collapse-btn');
+        if (collapseBtn) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          setCollapsed(true);
+          return;
+        }
+
+        const expandBtn = target.closest('[data-action="expand-sidebar"]');
+        if (expandBtn && sidebar && sidebar.classList.contains('sidebar-collapsed')) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          setCollapsed(false);
         }
       }, true);
     })();
@@ -2471,7 +2494,7 @@
         const dateStr = formatExpiryDate(iso);
         if (status === 'REVOKED') return { dateStr: dateStr, sub: 'Access revoked', cls: 'tag-danger' };
         const d = new Date(iso);
-        const refNow = new Date('2026-12-07T15:00:00Z');
+        const refNow = new Date();
         const diffDays = Math.round((d.getTime() - refNow.getTime()) / (1000 * 60 * 60 * 24));
         if (status === 'EXPIRED' || diffDays < 0) {
           return { dateStr: dateStr, sub: Math.abs(diffDays) + 'd ago', cls: 'tag-neutral' };
@@ -2790,6 +2813,22 @@
             actionHtml = '<button type="button" class="btn sm danger" data-revoke-share="' + esc(selected.id) + '" style="color: #ffffff !important;"><i class="fas fa-ban" aria-hidden="true"></i><span>Revoke Access</span></button>';
           }
 
+          const approverText = selected.approvedByUserId
+            ? (APPROVER_LABELS[selected.approvedByUserId] || 'Steward Verified')
+            : 'Pending Steward Sign-Off';
+          const versionNum = Number(selected.version || 1);
+          const idemKey = 'idem-' + String(selected.shareCode || 'SHARE').toLowerCase() + '-v' + versionNum;
+          let auditAccessLine = 'Draft listing — zero external consumer grants issued.';
+          if (selected.approvalStatus === 'ACTIVE' && selected.direction === 'OUTBOUND') {
+            auditAccessLine = 'Aggregation-only reads verified (k >= ' + minK + '), 0 unmasked row exports.';
+          } else if (selected.approvalStatus === 'ACTIVE' && selected.direction === 'INBOUND') {
+            auditAccessLine = 'Read-only zero-copy mount healthy, 0 B duplicated.';
+          } else if (selected.approvalStatus === 'PENDING_STEWARD') {
+            auditAccessLine = 'External consumer access blocked until Home WorkItem sign-off.';
+          } else if (selected.approvalStatus === 'REVOKED' || selected.approvalStatus === 'EXPIRED') {
+            auditAccessLine = 'External SQL queries rejected immediately (' + selected.approvalStatus + ').';
+          }
+
           bodyEl.innerHTML =
             '<div style="display:flex;flex-direction:column;gap:10px;">' +
               '<div style="font-size:12.5px;color:var(--muted);line-height:1.45;">' + esc(selected.operationalSummary || '') + '</div>' +
@@ -2799,6 +2838,14 @@
                 '<span>' + piiCols.length + ' Masked Cols</span>' +
               '</div>' +
               '<div class="pii-audit-list">' + piiListHtml + '</div>' +
+              '<div class="audit-meta-box">' +
+                '<div style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--muted);">Guarded Command &amp; Consumer Audit (DWH-023 · SHARED-08)</div>' +
+                '<div class="audit-meta-row"><span>Command</span><strong class="mono">dat.warehouse.governDataShare</strong></div>' +
+                '<div class="audit-meta-row"><span>Expected Version</span><strong class="mono tabular">v' + versionNum + '</strong></div>' +
+                '<div class="audit-meta-row"><span>Idempotency Key</span><strong class="mono">' + esc(idemKey) + '</strong></div>' +
+                '<div class="audit-meta-row"><span>Approver</span><strong>' + esc(approverText) + '</strong></div>' +
+                '<div style="padding-top:4px;border-top:1px solid var(--border);line-height:1.4;">' + esc(auditAccessLine) + '</div>' +
+              '</div>' +
               '<div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:4px;">' +
                 actionHtml +
                 '<button type="button" class="btn sm" data-edit-share="' + esc(selected.id) + '"><i class="fas fa-edit" aria-hidden="true"></i><span>Edit Listing</span></button>' +
@@ -2888,6 +2935,13 @@
           });
         });
 
+        const submitBtn = document.getElementById('btnSaveAndSubmitShare');
+        if (submitBtn) {
+          submitBtn.innerHTML = dir === 'INBOUND'
+            ? '<i class="fas fa-download" aria-hidden="true"></i><span>Save &amp; Mount Inbound Share</span>'
+            : '<i class="fas fa-paper-plane" aria-hidden="true"></i><span>Save &amp; Submit to Steward</span>';
+        }
+
         if (dir === 'OUTBOUND' && piiCount > 0 && minK < 25) {
           alertBox.classList.remove('hidden');
           alertText.innerHTML = '<strong>AC-11 Clean-Room Policy Guard:</strong> Selected tables contain #100 masked PII (' +
@@ -2922,7 +2976,12 @@
           : 'Priya Nair (Partner Analytics Lead)';
         document.getElementById('shareFieldSummary').value = existing ? (existing.operationalSummary || '') : '';
 
-        const selectedSet = new Set(existing && Array.isArray(existing.sharedTableIds) ? existing.sharedTableIds : ['tbl-cust-ltv']);
+        const defaultTbl = state.tables.find(function (t) { return t.tableName === 'customer_ltv'; }) || state.tables[0];
+        const selectedSet = new Set(
+          existing && Array.isArray(existing.sharedTableIds)
+            ? existing.sharedTableIds
+            : (defaultTbl ? [defaultTbl.id] : [])
+        );
         const pickerEl = document.getElementById('shareTablesPickerList');
         pickerEl.innerHTML = state.tables.map(function (tbl) {
           const cat = maps.catalogById.get(tbl.catalogId);
@@ -2979,13 +3038,31 @@
             return;
           }
 
-          const nextApproval = targetStatus === 'PENDING_STEWARD'
-            ? 'PENDING_STEWARD'
-            : (existing && existing.approvalStatus === 'ACTIVE' ? 'ACTIVE' : 'DRAFT');
+          const isInboundMount = direction === 'INBOUND' && targetStatus === 'PENDING_STEWARD';
+          const nextApproval = isInboundMount
+            ? 'ACTIVE'
+            : (targetStatus === 'PENDING_STEWARD'
+                ? 'PENDING_STEWARD'
+                : (existing && existing.approvalStatus === 'ACTIVE' ? 'ACTIVE' : 'DRAFT'));
+
+          if (nextApproval === 'ACTIVE' && direction === 'OUTBOUND') {
+            const maps = buildMaps();
+            const hasPii = checkedTableIds.some(function (tid) {
+              return getPiiColumnsForTable(maps.tableById.get(tid)).length > 0;
+            });
+            if (hasPii && minGroup < 25) {
+              notify('error', '403 Policy Violation (AC-11 / DWH-027): Active outbound shares containing #100 PII columns require cleanRoomMinGroupSize >= 25.');
+              return;
+            }
+          }
 
           const workItemId = nextApproval === 'PENDING_STEWARD'
             ? (existing && existing.activeWorkItemId ? existing.activeWorkItemId : 'WI-STEWARD-2026-' + Math.floor(100 + Math.random() * 890))
-            : (existing ? existing.activeWorkItemId : null);
+            : (isInboundMount ? null : (existing ? existing.activeWorkItemId : null));
+
+          const resolvedApproverId = isInboundMount
+            ? 'usr-elena-rostova'
+            : (nextApproval === 'ACTIVE' && existing ? existing.approvedByUserId : null);
 
           const payload = {
             shareCode: code,
@@ -2999,7 +3076,7 @@
             expiresAt: expDate ? (expDate + 'T23:59:59Z') : null,
             approvalStatus: nextApproval,
             status: nextApproval,
-            approvedByUserId: nextApproval === 'ACTIVE' && existing ? existing.approvedByUserId : null,
+            approvedByUserId: resolvedApproverId,
             activeWorkItemId: workItemId,
             ownerName: ownerName,
             operationalSummary: summary || ('Zero-copy ' + direction.toLowerCase() + ' clean-room share for ' + org + '.'),
@@ -3022,9 +3099,11 @@
                   window.rapiderApi.broadcast('RECORD_UPDATED', { entity: 'DatDataShare', id: existing.id });
                 }
               }
-              notify('success', nextApproval === 'PENDING_STEWARD'
-                ? ('Submitted ' + code + ' to Data Steward (' + workItemId + ').')
-                : ('Updated data share ' + code + '.'));
+              notify('success', isInboundMount
+                ? ('Mounted inbound zero-copy share ' + code + '.')
+                : (nextApproval === 'PENDING_STEWARD'
+                    ? ('Submitted ' + code + ' to Data Steward (' + workItemId + ').')
+                    : ('Updated data share ' + code + '.')));
             } catch (err) {
               state.shares = state.shares.map(function (s) { return s.id === existing.id ? prev : s; });
               renderAll();
@@ -3050,9 +3129,11 @@
                 window.rapiderApi.broadcast('RECORD_CREATED', { entity: 'DatDataShare', id: (saved && saved.id) || tempId });
               }
             }
-            notify('success', nextApproval === 'PENDING_STEWARD'
-              ? ('Created & submitted ' + code + ' for Steward approval (' + workItemId + ').')
-              : ('Saved draft share ' + code + '.'));
+            notify('success', isInboundMount
+              ? ('Mounted inbound zero-copy share ' + code + '.')
+              : (nextApproval === 'PENDING_STEWARD'
+                  ? ('Created & submitted ' + code + ' for Steward approval (' + workItemId + ').')
+                  : ('Saved draft share ' + code + '.')));
           }
 
           closeDialog(document.getElementById('shareEditorModal'));
