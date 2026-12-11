@@ -1,0 +1,3837 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Query Execution Plan Profiler — Rapider Data Warehouse</title>
+  <script src="https://kit.fontawesome.com/5b23df26dc.js" crossorigin="anonymous"></script>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    :root {
+      --primary: #6854df;
+      --primary-hover: #5540cc;
+      --primary-soft: #f3f0ff;
+      --primary-soft-text: #53389e;
+      --hero-bg: #252840;
+      --hero-muted: rgba(255, 255, 255, 0.74);
+      --hero-border: rgba(255, 255, 255, 0.14);
+      --canvas: #f5f6fa;
+      --surface: #ffffff;
+      --subtle-surface: #f8f9fc;
+      --ink: #172137;
+      --muted: #6e798f;
+      --border: #e9ecf3;
+      --border-strong: #d7dce8;
+      --success: #16794f;
+      --success-bg: #e7f5ee;
+      --warning: #9a6312;
+      --warning-bg: #fff4e2;
+      --danger: #c83349;
+      --danger-text: #b4233b;
+      --danger-bg: #fdecee;
+      --info: #2563a6;
+      --info-bg: #eaf2fc;
+      --neutral: #52607a;
+      --neutral-bg: #f1f3f8;
+      --radius-card: 14px;
+      --radius-ctrl: 9px;
+      --radius-tag: 5px;
+    }
+
+    html.dark, .dark {
+      --canvas: #0f1320;
+      --surface: #171c2e;
+      --subtle-surface: #1e243a;
+      --ink: #eef2ff;
+      --muted: #9aa5bf;
+      --border: #27304b;
+      --border-strong: #364164;
+      --primary-soft: rgba(104, 84, 223, 0.18);
+      --primary-soft-text: #c9bdfc;
+      --success-bg: rgba(22, 121, 79, 0.22);
+      --success: #6ee7b7;
+      --warning-bg: rgba(154, 99, 18, 0.24);
+      --warning: #fcd34d;
+      --danger-bg: rgba(200, 51, 73, 0.22);
+      --danger-text: #fda4af;
+      --info-bg: rgba(37, 99, 166, 0.24);
+      --info: #93c5fd;
+      --neutral-bg: #232a42;
+      --neutral: #b7c2da;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100vh;
+      background: var(--canvas);
+      color: var(--ink);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    button, input, select, textarea {
+      font: inherit;
+      color: inherit;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    /* Shell & Collapsible Sidebar */
+    .shell {
+      display: grid;
+      grid-template-columns: 224px minmax(0, 1fr);
+      min-height: 100vh;
+      width: 100%;
+      transition: grid-template-columns 0.18s ease;
+    }
+
+    .shell.sidebar-collapsed {
+      grid-template-columns: 68px minmax(0, 1fr);
+    }
+
+    .sidebar {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 16px 12px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      overflow-x: hidden;
+      z-index: 30;
+      width: 100%;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 4px 4px 14px;
+      margin-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border: 0;
+      background: transparent;
+      padding: 4px;
+      border-radius: 9px;
+      cursor: pointer;
+      text-align: left;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .brand:hover {
+      background: var(--subtle-surface);
+    }
+
+    .suite-icon-container {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--primary-soft);
+      color: var(--primary-soft-text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      position: relative;
+      font-size: 14px;
+    }
+
+    .suite-expand-icon {
+      display: none;
+      font-size: 11px;
+    }
+
+    .sidebar.sidebar-collapsed .brand:hover .suite-icon {
+      display: none;
+    }
+
+    .sidebar.sidebar-collapsed .brand:hover .suite-expand-icon {
+      display: inline-block;
+    }
+
+    .suite-title-wrap {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .suite-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      letter-spacing: -0.2px;
+    }
+
+    .suite-sub {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .sidebar-collapse-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      font-size: 11px;
+    }
+
+    .sidebar-collapse-btn:hover {
+      background: var(--subtle-surface);
+      color: var(--ink);
+    }
+
+    .sidebar.sidebar-collapsed .suite-title-wrap,
+    .sidebar.sidebar-collapsed .sidebar-collapse-btn,
+    .sidebar.sidebar-collapsed .nav-section-label,
+    .sidebar.sidebar-collapsed .nav-label {
+      display: none;
+    }
+
+    .sidebar.sidebar-collapsed .brand-row {
+      justify-content: center;
+      padding-left: 0;
+      padding-right: 0;
+    }
+
+    .sidebar.sidebar-collapsed .brand {
+      justify-content: center;
+      flex: 0 0 auto;
+    }
+
+    .sidebar-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      flex: 1;
+    }
+
+    .nav-section {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .nav-section-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      padding: 4px 10px;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 500;
+      color: #52607a;
+      transition: background 0.12s ease, color 0.12s ease;
+      white-space: nowrap;
+    }
+
+    html.dark .nav-item, .dark .nav-item {
+      color: var(--muted);
+    }
+
+    .nav-item i {
+      width: 16px;
+      text-align: center;
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+
+    .nav-item:hover {
+      background: var(--subtle-surface);
+      color: var(--ink);
+    }
+
+    .nav-item.active {
+      background: var(--primary-soft);
+      color: var(--primary-soft-text);
+      font-weight: 600;
+    }
+
+    .sidebar.sidebar-collapsed .nav-item {
+      justify-content: center;
+      padding: 10px;
+    }
+
+    .sidebar-footer {
+      margin-top: 16px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      font-size: 11.5px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .sidebar.sidebar-collapsed .sidebar-footer {
+      display: none;
+    }
+
+    .shade {
+      display: none;
+    }
+
+    /* Main Canvas & Page Container */
+    main {
+      min-width: 0;
+      width: 100%;
+      box-sizing: border-box;
+    }
+
+    .page {
+      width: 100%;
+      max-width: 1580px;
+      margin: 0 auto;
+      padding: 22px 28px 44px;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 8px 14px;
+      border-radius: var(--radius-ctrl);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.12s ease, border-color 0.12s ease, opacity 0.12s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--subtle-surface);
+      border-color: #c6cde0;
+    }
+
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn.sm {
+      padding: 6px 11px;
+      font-size: 12px;
+      border-radius: 7px;
+    }
+
+    .btn.xs {
+      padding: 4px 8px;
+      font-size: 11.5px;
+      border-radius: 6px;
+    }
+
+    .btn.quiet {
+      border-color: transparent;
+      background: transparent;
+      color: var(--muted);
+    }
+
+    .btn.quiet:hover:not(:disabled) {
+      background: var(--neutral-bg);
+      color: var(--ink);
+    }
+
+    .btn.icon-only {
+      width: 30px;
+      height: 30px;
+      padding: 0;
+    }
+
+    .btn.primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff !important;
+    }
+
+    .btn.primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+      border-color: var(--primary-hover);
+      color: #ffffff !important;
+    }
+
+    .btn.danger {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #ffffff !important;
+    }
+
+    .btn.danger:hover:not(:disabled) {
+      background: #af273c;
+      border-color: #af273c;
+      color: #ffffff !important;
+    }
+
+    .btn.hero-ghost {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.22);
+      color: #ffffff !important;
+    }
+
+    .btn.hero-ghost:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.18);
+      border-color: rgba(255, 255, 255, 0.34);
+      color: #ffffff !important;
+    }
+
+    .mobile-menu {
+      display: none;
+    }
+
+    /* Tags & Eyebrows */
+    .eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: var(--radius-tag);
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+      line-height: 1.25;
+    }
+
+    .tag-primary { background: var(--primary-soft); color: var(--primary-soft-text); }
+    .tag-success { background: var(--success-bg); color: var(--success); }
+    .tag-warning { background: var(--warning-bg); color: var(--warning); }
+    .tag-danger { background: var(--danger-bg); color: var(--danger-text); }
+    .tag-info { background: var(--info-bg); color: var(--info); }
+    .tag-neutral { background: var(--neutral-bg); color: var(--neutral); }
+
+    .tag-hero {
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #ffffff;
+    }
+
+    .tag-hero-warn {
+      background: rgba(251, 191, 36, 0.18);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      color: #fde68a;
+    }
+
+    .tag-hero-success {
+      background: rgba(52, 211, 153, 0.18);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      color: #a7f3d0;
+    }
+
+    .tag-hero-danger {
+      background: rgba(244, 63, 94, 0.22);
+      border: 1px solid rgba(251, 113, 133, 0.42);
+      color: #fecdd3;
+    }
+
+    .pulse-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #34d399;
+      box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.24);
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .pulse-dot-amber {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #f59e0b;
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.22);
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    /* Top Breadcrumb & Quick Switcher */
+    .top-nav-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .breadcrumb-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+
+    .breadcrumb-trail {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12.5px;
+      color: var(--muted);
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+
+    .breadcrumb-trail a:hover {
+      color: var(--primary);
+      text-decoration: underline;
+    }
+
+    .breadcrumb-trail .crumb-current {
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    .switcher-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .switcher-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .ctrl-select {
+      height: 34px;
+      padding: 0 10px;
+      border-radius: var(--radius-ctrl);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      max-width: 340px;
+    }
+
+    .ctrl-input, .ctrl-textarea {
+      width: 100%;
+      padding: 8px 11px;
+      border-radius: var(--radius-ctrl);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 13px;
+      outline: none;
+    }
+
+    .ctrl-input:focus, .ctrl-select:focus, .ctrl-textarea:focus {
+      border-color: var(--primary);
+    }
+
+    /* Hero Execution Profile Banner */
+    .profilehero {
+      background: var(--hero-bg);
+      color: #ffffff;
+      border-radius: var(--radius-card);
+      padding: 22px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .hero-top-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .hero-identity {
+      display: flex;
+      align-items: flex-start;
+      gap: 16px;
+      min-width: 0;
+      flex: 1 1 540px;
+    }
+
+    .hero-plan-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      background: rgba(104, 84, 223, 0.28);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #ddd6fe;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .hero-title-wrap {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .hero-eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--hero-muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    h1.page-title {
+      margin: 0;
+      font-size: 28px;
+      line-height: 1.15;
+      font-weight: 700;
+      letter-spacing: -0.8px;
+      color: #ffffff;
+      word-break: break-word;
+    }
+
+    .hero-subtitle {
+      margin: 2px 0 0;
+      font-size: 13.5px;
+      color: var(--hero-muted);
+      max-width: 820px;
+    }
+
+    .hero-badges-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+
+    .hero-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .hero-metrics-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      padding-top: 16px;
+      border-top: 1px solid var(--hero-border);
+    }
+
+    .hero-metric-box {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .hero-metric-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--hero-muted);
+    }
+
+    .hero-metric-val {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.4px;
+      color: #ffffff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .hero-metric-val.warn-tone {
+      color: #fcd34d;
+    }
+
+    .hero-metric-val.success-tone {
+      color: #6ee7b7;
+    }
+
+    .hero-metric-val.danger-tone {
+      color: #fda4af;
+    }
+
+    .hero-metric-sub {
+      font-size: 11.5px;
+      color: rgba(255, 255, 255, 0.68);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .pruning-mini-track {
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      overflow: hidden;
+      margin-top: 2px;
+    }
+
+    .pruning-mini-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: #34d399;
+      transition: width 0.25s ease;
+    }
+
+    .pruning-mini-fill.warn {
+      background: #f59e0b;
+    }
+
+    .pruning-mini-fill.danger {
+      background: #fb7185;
+    }
+
+    /* Diagnostic Banners */
+    .diagnostic-banner {
+      border-radius: 11px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 13px;
+    }
+
+    .diagnostic-banner.warning {
+      background: var(--warning-bg);
+      border-color: rgba(154, 99, 18, 0.28);
+      color: var(--warning);
+    }
+
+    .diagnostic-banner.danger {
+      background: var(--danger-bg);
+      border-color: rgba(200, 51, 73, 0.28);
+      color: var(--danger-text);
+    }
+
+    .diagnostic-banner.info {
+      background: var(--info-bg);
+      border-color: rgba(37, 99, 166, 0.26);
+      color: var(--info);
+    }
+
+    .diagnostic-banner.success {
+      background: var(--success-bg);
+      border-color: rgba(22, 121, 79, 0.26);
+      color: var(--success);
+    }
+
+    .diagnostic-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    /* Asymmetric Profiler Split Workspace */
+    .profiler-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.48fr) minmax(350px, 1fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    .profiler-main-col,
+    .profiler-rail-col {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    /* Hairline Panel */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-card);
+      overflow: hidden;
+      min-width: 0;
+    }
+
+    .panel-head {
+      padding: 15px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .panel-title-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.2px;
+      color: var(--ink);
+    }
+
+    .panel-sub {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .panel-body {
+      padding: 16px 18px;
+    }
+
+    /* Controls & Filter Toolbar */
+    .pills-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.12s ease;
+    }
+
+    .pill-btn:hover {
+      background: var(--subtle-surface);
+      color: var(--ink);
+    }
+
+    .pill-btn.active {
+      background: var(--primary-soft);
+      border-color: rgba(104, 84, 223, 0.32);
+      color: var(--primary-soft-text);
+    }
+
+    .pill-count {
+      font-size: 11px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(15, 23, 42, 0.06);
+    }
+
+    html.dark .pill-count, .dark .pill-count {
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    /* Flamegraph Timeline Strip */
+    .flamegraph-shell {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--border);
+      background: var(--subtle-surface);
+    }
+
+    .flamegraph-head-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .flamegraph-bar {
+      display: flex;
+      width: 100%;
+      height: 38px;
+      border-radius: 9px;
+      overflow: hidden;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      gap: 2px;
+      padding: 2px;
+    }
+
+    .flame-seg {
+      height: 100%;
+      border: 0;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 0 8px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #ffffff;
+      cursor: pointer;
+      min-width: 28px;
+      overflow: hidden;
+      transition: transform 0.12s ease, opacity 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .flame-seg:hover {
+      opacity: 0.92;
+    }
+
+    .flame-seg.selected {
+      box-shadow: inset 0 0 0 2px #ffffff, 0 0 0 2px var(--ink);
+    }
+
+    .flame-seg.tone-scan { background: #3b82f6; }
+    .flame-seg.tone-filter { background: #14b8a6; }
+    .flame-seg.tone-join { background: #6854df; }
+    .flame-seg.tone-agg { background: #6366f1; }
+    .flame-seg.tone-sort { background: #64748b; }
+    .flame-seg.tone-cache { background: #16794f; }
+    .flame-seg.tone-warn { background: #d97706; }
+    .flame-seg.tone-danger { background: #c83349; }
+
+    .flame-seg-label {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .flame-legend {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .flame-legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      display: inline-block;
+    }
+
+    /* Connected Operator DAG Canvas */
+    .dag-canvas {
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0;
+    }
+
+    .dag-connector {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 0;
+      position: relative;
+    }
+
+    .dag-connector-line {
+      width: 2px;
+      height: 18px;
+      background: var(--border-strong);
+      position: relative;
+    }
+
+    .dag-flow-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 10px;
+      border-radius: 999px;
+      background: var(--subtle-surface);
+      border: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      margin: 0 10px;
+    }
+
+    .dag-node {
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      background: var(--surface);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      cursor: pointer;
+      text-align: left;
+      width: 100%;
+      transition: border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .dag-node:hover {
+      border-color: var(--primary);
+      background: var(--subtle-surface);
+    }
+
+    .dag-node.selected {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px var(--primary-soft);
+      background: var(--surface);
+    }
+
+    .dag-node.has-warning {
+      border-left: 4px solid #d97706;
+    }
+
+    .dag-node.has-danger {
+      border-left: 4px solid var(--danger);
+    }
+
+    .dag-node.is-healthy {
+      border-left: 4px solid var(--primary);
+    }
+
+    .dag-node-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .dag-node-title-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+
+    .dag-step-badge {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      background: var(--primary-soft);
+      color: var(--primary-soft-text);
+      font-size: 11.5px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .dag-op-name {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .dag-op-target {
+      font-size: 12px;
+      color: var(--muted);
+      word-break: break-word;
+    }
+
+    .dag-node-metrics {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .dag-node-metrics strong {
+      color: var(--ink);
+      font-weight: 700;
+    }
+
+    .dag-share-track {
+      height: 7px;
+      border-radius: 999px;
+      background: var(--neutral-bg);
+      overflow: hidden;
+    }
+
+    .dag-share-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--primary);
+      transition: width 0.25s ease;
+    }
+
+    .dag-share-fill.warn {
+      background: #d97706;
+    }
+
+    .dag-share-fill.danger {
+      background: var(--danger);
+    }
+
+    .dag-warning-strip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: var(--warning-bg);
+      color: var(--warning);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .dag-warning-strip.danger {
+      background: var(--danger-bg);
+      color: var(--danger-text);
+    }
+
+    /* Toolbar, Search & Active Filter Tags Bar */
+    .toolbar-block {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .toolbar-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .search-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 11px;
+      height: 36px;
+      border-radius: var(--radius-ctrl);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      min-width: 240px;
+      flex: 1 1 260px;
+    }
+
+    .search-box:focus-within {
+      border-color: var(--primary);
+    }
+
+    .search-box i {
+      color: var(--muted);
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+
+    .search-box input {
+      border: 0;
+      background: transparent;
+      width: 100%;
+      outline: none;
+      font-size: 13px;
+      color: var(--ink);
+    }
+
+    .active-tags-bar {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 8px 12px;
+      border-radius: 9px;
+      background: var(--subtle-surface);
+      border: 1px solid var(--border);
+    }
+
+    .active-tags-bar.visible {
+      display: flex;
+    }
+
+    .active-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+
+    .filter-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--primary-soft);
+      color: var(--primary-soft-text);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .filter-chip button {
+      border: 0;
+      background: transparent;
+      padding: 0 2px;
+      cursor: pointer;
+      color: inherit;
+      font-size: 11px;
+      line-height: 1;
+    }
+
+    .clear-all-btn {
+      margin-left: auto;
+      border: 0;
+      background: transparent;
+      color: var(--primary);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .clear-all-btn:hover {
+      text-decoration: underline;
+    }
+
+    /* Accessible Operator Table */
+    .table-wrap {
+      overflow-x: auto;
+      width: 100%;
+    }
+
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 680px;
+    }
+
+    table.data-table th {
+      text-align: left;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+      background: var(--subtle-surface);
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    table.data-table td {
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+      font-size: 13px;
+      color: var(--ink);
+    }
+
+    table.data-table tbody tr {
+      cursor: pointer;
+      transition: background 0.1s ease;
+    }
+
+    table.data-table tbody tr:hover td {
+      background: var(--subtle-surface);
+    }
+
+    table.data-table tbody tr.selected-row td {
+      background: var(--primary-soft);
+    }
+
+    table.data-table tbody tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .primary-id-link {
+      font-weight: 600;
+      color: var(--primary);
+      cursor: pointer;
+      border: 0;
+      background: transparent;
+      padding: 0;
+      text-align: left;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .primary-id-link:hover {
+      text-decoration: underline;
+    }
+
+    /* Right Inspector & Advisor */
+    .inspector-stat-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .inspector-box {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--subtle-surface);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .inspector-box strong {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .kv-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      font-size: 12.5px;
+    }
+
+    .kv-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .kv-row:last-child {
+      padding-bottom: 0;
+      border-bottom: 0;
+    }
+
+    .kv-label {
+      color: var(--muted);
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+
+    .kv-val {
+      color: var(--ink);
+      font-weight: 600;
+      text-align: right;
+      word-break: break-word;
+    }
+
+    .code-box {
+      margin: 0;
+      padding: 13px 14px;
+      border-radius: 10px;
+      background: #171c2e;
+      color: #e2e8f0;
+      font-size: 12px;
+      line-height: 1.55;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .hint-card {
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--subtle-surface);
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      font-size: 12.5px;
+      line-height: 1.45;
+    }
+
+    .hint-card i {
+      color: var(--primary);
+      margin-top: 2px;
+      flex-shrink: 0;
+    }
+
+    .table-link-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--subtle-surface);
+      transition: border-color 0.12s ease;
+    }
+
+    .table-link-card:hover {
+      border-color: var(--primary);
+    }
+
+    .empty-state {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 32px 20px;
+      gap: 8px;
+      color: var(--muted);
+    }
+
+    .empty-state.visible {
+      display: flex;
+    }
+
+    .empty-state i {
+      font-size: 24px;
+      color: var(--primary);
+      opacity: 0.78;
+    }
+
+    /* Modals & Toasts */
+    dialog.rapider-dialog {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 0;
+      background: var(--surface);
+      color: var(--ink);
+      width: min(600px, calc(100vw - 28px));
+      box-shadow: 0 22px 48px rgba(15, 23, 42, 0.25);
+    }
+
+    dialog.rapider-dialog::backdrop {
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(2px);
+    }
+
+    .dialog-head {
+      padding: 15px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .dialog-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .dialog-body {
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+      max-height: 70vh;
+      overflow-y: auto;
+    }
+
+    .dialog-foot {
+      padding: 13px 18px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      background: var(--subtle-surface);
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .callout-note {
+      padding: 10px 12px;
+      border-radius: 9px;
+      background: var(--info-bg);
+      color: var(--info);
+      font-size: 12.5px;
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+    }
+
+    .callout-warn {
+      padding: 10px 12px;
+      border-radius: 9px;
+      background: var(--warning-bg);
+      color: var(--warning);
+      font-size: 12.5px;
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+    }
+
+    .ai-textarea {
+      width: 100%;
+      min-height: 82px;
+      padding: 10px 12px;
+      border-radius: var(--radius-ctrl);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 13px;
+      resize: vertical;
+      outline: none;
+    }
+
+    .ai-textarea:focus {
+      border-color: var(--primary);
+    }
+
+    .ai-response-box {
+      padding: 12px 13px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--subtle-surface);
+      font-size: 12.5px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      display: none;
+    }
+
+    .ai-response-box.visible {
+      display: block;
+    }
+
+    .toast-stack {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 90;
+    }
+
+    .toast-item {
+      padding: 10px 14px;
+      border-radius: 9px;
+      background: #172137;
+      color: #ffffff;
+      font-size: 12.5px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.22);
+      max-width: 420px;
+    }
+
+    .toast-item.success { background: #166534; }
+    .toast-item.error { background: #991b1b; }
+    .toast-item.warning { background: #92400e; }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 1180px) {
+      .profiler-grid {
+        grid-template-columns: 1fr;
+      }
+      .hero-metrics-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 768px) {
+      .shell {
+        grid-template-columns: minmax(0, 1fr) !important;
+      }
+      .sidebar {
+        position: fixed;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 240px;
+        transform: translateX(-100%);
+        transition: transform 0.2s ease;
+      }
+      .sidebar.mobile-open {
+        transform: translateX(0);
+      }
+      .shade.visible {
+        display: block;
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.45);
+        z-index: 25;
+      }
+      .mobile-menu {
+        display: inline-flex;
+      }
+      .page {
+        padding: 16px 14px 36px;
+      }
+      h1.page-title {
+        font-size: 22px;
+      }
+      .hero-metrics-strip,
+      .inspector-stat-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+    <style data-stage1-host-fix>
+    html, body { margin: 0; width: 100%; min-height: 100vh; }
+    .shade, #sidebarOverlay, .sidebar-overlay { display: none !important; }
+    .frame { width: 100% !important; container-type: normal !important; }
+    .shell, .ext-shell, .ds-shell, .layout { width: 100% !important; }
+    [data-rapider-external-sidebar-parent="true"] { display: block !important; grid-template-columns: minmax(0, 1fr) !important; }
+    main, .ds-main, .main, .ext-main, [data-rapider-external-sidebar-main="true"] {
+      display: block !important; width: 100% !important; max-width: 100% !important; min-width: 0 !important; box-sizing: border-box !important;
+    }
+    main:has(> .topbar), main:has(> .page), main:has(> .ext-top), main:has(> .ext-page), .ds-main:has(> .topbar), .ds-main:has(> .page), .ext-main:has(> .ext-top), .ext-main:has(> .ext-page) { padding: 0 !important; margin: 0 !important; }
+    .topbar, .ext-top { width: 100% !important; box-sizing: border-box !important; }
+    .page, .ext-page, section.page, #content.page {
+      width: 100% !important; max-width: 1580px !important; margin-left: auto !important; margin-right: auto !important; box-sizing: border-box !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="shell" id="appShell" style="display:grid;grid-template-columns:224px minmax(0,1fr);min-height:100vh;width:100%">
+    <aside class="sidebar" id="suiteSidebar" aria-label="Data Warehouse Navigation">
+      <div class="brand-row">
+        <button type="button" class="brand" data-action="expand-sidebar" title="Rapider Data &amp; Analytics Suite">
+          <span class="suite-icon-container">
+            <i class="fas fa-database suite-icon" aria-hidden="true"></i>
+            <i class="fas fa-chevron-right suite-expand-icon" aria-hidden="true"></i>
+          </span>
+          <span class="suite-title-wrap">
+            <span class="suite-title">Data Warehouse</span>
+            <span class="suite-sub">DAT Suite</span>
+          </span>
+        </button>
+        <button type="button" class="sidebar-collapse-btn" title="Collapse sidebar" aria-label="Collapse sidebar">
+          <i class="fas fa-chevron-left" aria-hidden="true"></i>
+        </button>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-section">
+          <div class="nav-section-label">Storage &amp; SQL</div>
+          <a class="nav-item" href="#/warehouse-overview">
+            <i class="fas fa-gauge-high" aria-hidden="true"></i>
+            <span class="nav-label">Warehouse &amp; FinOps</span>
+          </a>
+          <a class="nav-item" href="#/catalog-explorer">
+            <i class="fas fa-layer-group" aria-hidden="true"></i>
+            <span class="nav-label">Databases &amp; Tables</span>
+          </a>
+          <a class="nav-item" href="#/sql-worksheets">
+            <i class="fas fa-code" aria-hidden="true"></i>
+            <span class="nav-label">SQL Worksheet Studio</span>
+          </a>
+        </div>
+
+        <div class="nav-section">
+          <div class="nav-section-label">Compute &amp; Performance</div>
+          <a class="nav-item" href="#/compute-clusters">
+            <i class="fas fa-server" aria-hidden="true"></i>
+            <span class="nav-label">Compute Clusters</span>
+          </a>
+          <a class="nav-item active" href="#/query-history">
+            <i class="fas fa-clock-rotate-left" aria-hidden="true"></i>
+            <span class="nav-label">Query History &amp; Queue</span>
+          </a>
+          <a class="nav-item" href="#/dynamic-tables-clones">
+            <i class="fas fa-clone" aria-hidden="true"></i>
+            <span class="nav-label">Dynamic Tables &amp; Clones</span>
+          </a>
+        </div>
+
+        <div class="nav-section">
+          <div class="nav-section-label">FinOps &amp; Sharing</div>
+          <a class="nav-item" href="#/resource-monitors">
+            <i class="fas fa-shield-halved" aria-hidden="true"></i>
+            <span class="nav-label">Resource Monitors</span>
+          </a>
+          <a class="nav-item" href="#/data-shares">
+            <i class="fas fa-share-nodes" aria-hidden="true"></i>
+            <span class="nav-label">Secure Data Sharing</span>
+          </a>
+          <a class="nav-item" href="#/storage-lifecycle">
+            <i class="fas fa-box-archive" aria-hidden="true"></i>
+            <span class="nav-label">Time Travel &amp; Hygiene</span>
+          </a>
+        </div>
+      </nav>
+
+      <div class="sidebar-footer">
+        <span><i class="fas fa-circle" style="color:var(--success);font-size:8px;margin-right:5px;" aria-hidden="true"></i>US-East Lakehouse</span>
+        <span class="tabular">v2.4</span>
+      </div>
+    </aside>
+
+    <div class="shade" id="sidebarShade" data-action="close-menu"></div>
+
+    <main id="main-content" style="min-width:0;width:100%;box-sizing:border-box">
+      <div class="page" style="width:100%;box-sizing:border-box">
+
+        <!-- Top Back Navigation & Execution Profile Switcher -->
+        <div class="top-nav-bar">
+          <div class="breadcrumb-left">
+            <button type="button" class="btn icon-only quiet mobile-menu" data-action="menu" aria-label="Open navigation">
+              <i class="fas fa-bars" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="btn sm" id="btnGoBack">
+              <i class="fas fa-arrow-left" aria-hidden="true"></i>
+              <span>Back to Query History</span>
+            </button>
+            <span class="tag tag-primary" id="preservedFiltersChip" style="display:none;">
+              <i class="fas fa-filter" aria-hidden="true"></i>
+              <span id="preservedFiltersText">Filters preserved</span>
+            </span>
+            <nav class="breadcrumb-trail" aria-label="Breadcrumb">
+              <a href="#/query-history">Query History &amp; Queue</a>
+              <span>/</span>
+              <span id="crumbClusterCode" class="mono">BI_REPORTING_EXEC</span>
+              <span>/</span>
+              <span id="crumbQueryCode" class="crumb-current mono">QRY-99412</span>
+            </nav>
+          </div>
+
+          <div class="switcher-wrap">
+            <label for="executionSwitcherSelect" class="switcher-label">Profile Execution:</label>
+            <select id="executionSwitcherSelect" class="ctrl-select mono" aria-label="Switch profiled query execution"></select>
+          </div>
+        </div>
+
+        <!-- Dark Editorial Profiler Hero (#252840) -->
+        <section class="profilehero" aria-label="Query Execution Plan Summary">
+          <div class="hero-top-row">
+            <div class="hero-identity">
+              <div class="hero-plan-icon" id="heroPlanIcon">
+                <i class="fas fa-diagram-project" aria-hidden="true"></i>
+              </div>
+              <div class="hero-title-wrap">
+                <div class="hero-eyebrow">
+                  <span>DAT SUITE · EXECUTION PLAN PROFILER</span>
+                  <span>·</span>
+                  <span class="mono" id="heroQueryCode">QRY-99412</span>
+                  <span>·</span>
+                  <span class="mono" id="heroFingerprint">fp-8841a9c2</span>
+                </div>
+                <h1 class="page-title" id="heroTitle">QRY-99412 · LTV &amp; Invoice Cohort Join</h1>
+                <p class="hero-subtitle" id="heroSubtitle">Loading operator DAG profile, micro-partition pruning ratio, disk spill telemetry, and AI rewrite hints…</p>
+                <div class="hero-badges-row" id="heroBadgesRow"></div>
+              </div>
+            </div>
+
+            <div class="hero-actions">
+              <button type="button" class="btn hero-ghost sm" id="btnAskRapider">
+                <i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i>
+                <span>Ask Rapider</span>
+              </button>
+              <button type="button" class="btn hero-ghost sm" id="btnExportPlanJson">
+                <i class="fas fa-file-code" aria-hidden="true"></i>
+                <span>Export Plan JSON</span>
+              </button>
+              <button type="button" class="btn danger sm" id="btnCancelActiveQuery" style="display:none;color: #ffffff !important;">
+                <i class="fas fa-stop-circle" aria-hidden="true"></i>
+                <span>Cancel Query</span>
+              </button>
+              <button type="button" class="btn primary sm" id="btnOpenSqlStudio" style="color: #ffffff !important;">
+                <i class="fas fa-terminal" aria-hidden="true"></i>
+                <span>Open in SQL Studio</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 4 Diagnostic KPI Boxes -->
+          <div class="hero-metrics-strip">
+            <div class="hero-metric-box">
+              <span class="hero-metric-label">Total Duration</span>
+              <span class="hero-metric-val tabular" id="kpiDuration">0.00s</span>
+              <span class="hero-metric-sub tabular" id="kpiDurationSub">—</span>
+            </div>
+
+            <div class="hero-metric-box">
+              <span class="hero-metric-label">Partition Pruning Ratio</span>
+              <span class="hero-metric-val tabular" id="kpiPruning">0.0%</span>
+              <div class="pruning-mini-track" aria-hidden="true">
+                <div class="pruning-mini-fill" id="kpiPruningBar" style="width:0%;"></div>
+              </div>
+              <span class="hero-metric-sub tabular" id="kpiPruningSub">0 / 0 partitions scanned</span>
+            </div>
+
+            <div class="hero-metric-box">
+              <span class="hero-metric-label">Disk Spillage &amp; Scan</span>
+              <span class="hero-metric-val tabular" id="kpiSpill">0 B</span>
+              <span class="hero-metric-sub tabular" id="kpiScanSub">0 B scanned</span>
+            </div>
+
+            <div class="hero-metric-box">
+              <span class="hero-metric-label">Credits Consumed (Decimal128)</span>
+              <span class="hero-metric-val tabular" id="kpiCredits">0.0000 cr</span>
+              <span class="hero-metric-sub tabular" id="kpiCreditsUsd">$0.00 @ $3.00/cr</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Conditional Diagnostic Callout Strip -->
+        <div id="diagnosticBannerHost" style="display:flex;flex-direction:column;gap:10px;"></div>
+
+        <!-- Asymmetric Split Diagnostics Studio -->
+        <section class="profiler-grid" aria-label="Execution Plan Flamegraph and Bottleneck Inspector">
+
+          <!-- Left Column: Visual Flamegraph + Connected Operator DAG + Accessible Table Fallback -->
+          <div class="profiler-main-col">
+
+            <!-- Panel 1: Visual Operator DAG Flamegraph (DWH-015) -->
+            <article class="panel" id="operatorDagPanel">
+              <div class="panel-head">
+                <div class="panel-title-wrap">
+                  <h2 class="panel-title">Operator Execution DAG &amp; Flamegraph (DWH-015)</h2>
+                  <span class="panel-sub" id="dagPanelSub">Click any stage or flamegraph segment to inspect cardinality, timing, and spill diagnostics.</span>
+                </div>
+                <div class="pills-row" role="group" aria-label="Flamegraph metric display">
+                  <button type="button" class="pill-btn active" data-metric-mode="time">Time Share %</button>
+                  <button type="button" class="pill-btn" data-metric-mode="rows">Rows Output</button>
+                </div>
+              </div>
+
+              <!-- Horizontal Proportional Flamegraph Strip -->
+              <div class="flamegraph-shell">
+                <div class="flamegraph-head-row">
+                  <span class="eyebrow">Proportional Execution Timeline</span>
+                  <span class="tabular mono" style="font-size:12px;color:var(--muted);" id="flamegraphTotalMeta">0 operators · 0ms</span>
+                </div>
+                <div class="flamegraph-bar" id="flamegraphStrip" role="group" aria-label="Operator time-share flamegraph"></div>
+                <div class="flame-legend">
+                  <span class="flame-legend-item"><span class="legend-swatch" style="background:#3b82f6;"></span>Scan / I/O</span>
+                  <span class="flame-legend-item"><span class="legend-swatch" style="background:#6854df;"></span>Join / Aggregate</span>
+                  <span class="flame-legend-item"><span class="legend-swatch" style="background:#14b8a6;"></span>Filter</span>
+                  <span class="flame-legend-item"><span class="legend-swatch" style="background:#16794f;"></span>Result Cache</span>
+                  <span class="flame-legend-item"><span class="legend-swatch" style="background:#d97706;"></span>Spill / Bottleneck Warning</span>
+                </div>
+              </div>
+
+              <!-- Connected Vertical Operator DAG Pipeline -->
+              <div class="dag-canvas" id="operatorDagCanvas" aria-label="Connected operator execution graph"></div>
+            </article>
+
+            <!-- Panel 2: Accessible Screen-Reader Operator Table Fallback (WCAG 2.2 AA) -->
+            <article class="panel" id="operatorTablePanel">
+              <div class="panel-head">
+                <div class="panel-title-wrap">
+                  <h2 class="panel-title">Operator Telemetry Matrix (Accessible Fallback)</h2>
+                  <span class="panel-sub">Structured breakdown of every pipeline step for keyboard navigation and screen readers.</span>
+                </div>
+                <span class="tag tag-neutral tabular" id="operatorCountBadge">0 Operators</span>
+              </div>
+
+              <div class="toolbar-block">
+                <div class="toolbar-row">
+                  <div class="search-box">
+                    <i class="fas fa-search" aria-hidden="true"></i>
+                    <input type="search" id="operatorSearchInput" placeholder="Filter operators by name, table, predicate, or warning…" aria-label="Filter execution operators">
+                  </div>
+                  <div class="pills-row" role="group" aria-label="Filter operators by health">
+                    <button type="button" class="pill-btn active" data-op-filter="ALL"><span>All Stages</span><span class="pill-count tabular" id="cntOpAll">0</span></button>
+                    <button type="button" class="pill-btn" data-op-filter="WARNINGS"><span>Bottlenecks &amp; Warnings</span><span class="pill-count tabular" id="cntOpWarn">0</span></button>
+                  </div>
+                </div>
+                <div class="active-tags-bar" id="activeFilterTagsBar" aria-live="polite"></div>
+              </div>
+
+              <div class="table-wrap" id="operatorTableWrap">
+                <table class="data-table" aria-label="Query Execution Plan Operators">
+                  <thead>
+                    <tr>
+                      <th>Step &amp; Operator</th>
+                      <th>Target Table / Predicate</th>
+                      <th>Duration &amp; Time Share</th>
+                      <th>Rows Out &amp; Flow</th>
+                      <th>Spill / Diagnostic Signal</th>
+                    </tr>
+                  </thead>
+                  <tbody id="operatorTableBody"></tbody>
+                </table>
+              </div>
+
+              <div class="empty-state" id="operatorEmptyState">
+                <i class="fas fa-filter" aria-hidden="true"></i>
+                <div style="font-weight:700;color:var(--ink);">No operators match your filter</div>
+                <div style="font-size:12.5px;">Clear the operator search or warning pill to view every stage in this execution plan.</div>
+                <button type="button" class="btn sm" id="btnResetOperatorFilters">Clear all filters</button>
+              </div>
+            </article>
+          </div>
+
+          <!-- Right Column: Operator Inspector, Redacted SQL, AI Advisor & Table Lineage -->
+          <aside class="profiler-rail-col" aria-label="Operator Inspector and Optimization Advisor">
+
+            <!-- Panel 1: Selected Operator Inspector -->
+            <article class="panel" id="operatorInspectorPanel">
+              <div class="panel-head">
+                <div class="panel-title-wrap">
+                  <h2 class="panel-title" id="inspectorOpTitle">Selected Operator</h2>
+                  <span class="panel-sub" id="inspectorOpSub">Select a node in the flamegraph or DAG</span>
+                </div>
+                <span class="tag tag-primary mono" id="inspectorStepTag">op-1</span>
+              </div>
+              <div class="panel-body" style="display:flex;flex-direction:column;gap:12px;" id="inspectorBodyHost"></div>
+            </article>
+
+            <!-- Panel 2: Redacted SQL & Append-Only Audit Metadata -->
+            <article class="panel" id="redactedSqlPanel">
+              <div class="panel-head">
+                <div class="panel-title-wrap">
+                  <h2 class="panel-title">Redacted SQL &amp; Audit Context</h2>
+                  <span class="panel-sub">Literal strings scrubbed (?) · Append-only audit log</span>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="btn xs" id="btnCopyRedactedSql">
+                    <i class="fas fa-copy" aria-hidden="true"></i>
+                    <span>Copy SQL</span>
+                  </button>
+                  <button type="button" class="btn xs" id="btnOpenAuditNote">
+                    <i class="fas fa-edit" aria-hidden="true"></i>
+                    <span>Annotate</span>
+                  </button>
+                </div>
+              </div>
+              <div class="panel-body" style="display:flex;flex-direction:column;gap:12px;">
+                <pre class="code-box mono" id="redactedSqlCode"></pre>
+                <div class="kv-list" id="auditMetaKvList"></div>
+              </div>
+            </article>
+
+            <!-- Panel 3: AI Partitioning & Query Rewrite Advisor (DWH-018) -->
+            <article class="panel" id="optimizationAdvisorPanel">
+              <div class="panel-head">
+                <div class="panel-title-wrap">
+                  <h2 class="panel-title">AI Partitioning &amp; Rewrite Advisor (DWH-018)</h2>
+                  <span class="panel-sub">Automated clustering keys &amp; predicate pruning recommendations</span>
+                </div>
+                <span class="tag tag-primary" id="advisorStatusBadge">Analyzing</span>
+              </div>
+              <div class="panel-body" style="display:flex;flex-direction:column;gap:12px;">
+                <div id="optimizationHintsList" style="display:flex;flex-direction:column;gap:8px;"></div>
+                <div id="optimizedRewriteBlock" style="display:flex;flex-direction:column;gap:8px;">
+                  <div class="eyebrow">Recommended Clustering DDL &amp; Query Rewrite</div>
+                  <pre class="code-box mono" id="optimizedRewriteCode"></pre>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button type="button" class="btn sm" id="btnCopyOptimizedSql">
+                      <i class="fas fa-copy" aria-hidden="true"></i>
+                      <span>Copy Optimized SQL</span>
+                    </button>
+                    <button type="button" class="btn primary sm" id="btnApplyRewriteInStudio" style="color: #ffffff !important;">
+                      <i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i>
+                      <span>Test Rewrite in SQL Studio</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <!-- Panel 4: Referenced Warehouse Tables -->
+            <article class="panel" id="referencedTablesPanel">
+              <div class="panel-head">
+                <div class="panel-title-wrap">
+                  <h2 class="panel-title">Referenced Warehouse Tables</h2>
+                  <span class="panel-sub">Inspect schema, clustering keys &amp; #100 PII masks</span>
+                </div>
+                <a class="btn xs" href="#/storage-lifecycle">Storage Hygiene</a>
+              </div>
+              <div class="panel-body" style="display:flex;flex-direction:column;gap:8px;" id="referencedTablesHost"></div>
+            </article>
+
+          </aside>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- Custom Guarded Live Query Cancellation Modal (#rapiderConfirmOkBtn, DWH-024) -->
+  <dialog id="rapiderConfirmModal" class="rapider-dialog" aria-labelledby="rapiderConfirmTitle">
+    <div class="dialog-head">
+      <h3 class="dialog-title" id="rapiderConfirmTitle">Cancel Active Query Execution</h3>
+      <button type="button" class="btn icon-only quiet" data-close-dialog="rapiderConfirmModal" aria-label="Close modal">
+        <i class="fas fa-times" aria-hidden="true"></i>
+      </button>
+    </div>
+    <div class="dialog-body">
+      <div class="callout-warn">
+        <i class="fas fa-triangle-exclamation" style="margin-top:2px;" aria-hidden="true"></i>
+        <span>Terminating an active statement immediately frees compute slots on the cluster and records an immutable cancellation audit entry.</span>
+      </div>
+      <p id="rapiderConfirmMessage" style="margin:0;color:var(--ink);font-size:13px;"></p>
+      <div class="field">
+        <label for="cancelReasonPreset">Audit Cancellation Reason</label>
+        <select id="cancelReasonPreset" class="ctrl-select" style="max-width:100%;">
+          <option value="Runaway spill / excessive scan detected">Runaway spill / excessive scan detected</option>
+          <option value="Cluster maintenance / resizing priority">Cluster maintenance / resizing priority</option>
+          <option value="Duplicate #098 / #096 scheduled execution">Duplicate #098 / #096 scheduled execution</option>
+          <option value="Requested by query owner">Requested by query owner</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="cancelReasonNote">Additional Audit Context (Optional)</label>
+        <input id="cancelReasonNote" class="ctrl-input" type="text" placeholder="e.g. Re-routing after adding invoice_month clustering key">
+      </div>
+    </div>
+    <div class="dialog-foot">
+      <button type="button" class="btn" data-close-dialog="rapiderConfirmModal">Keep Running</button>
+      <button type="button" class="btn danger" id="rapiderConfirmOkBtn" style="color: #ffffff !important;">
+        <i class="fas fa-ban" aria-hidden="true"></i>
+        <span>Terminate Query</span>
+      </button>
+    </div>
+  </dialog>
+
+  <!-- Triage Annotation Modal (Append-Only Audit Note) -->
+  <dialog id="auditNoteModal" class="rapider-dialog" aria-labelledby="auditNoteTitle">
+    <form id="auditNoteForm">
+      <div class="dialog-head">
+        <h3 class="dialog-title" id="auditNoteTitle">Annotate Execution Triage Note</h3>
+        <button type="button" class="btn icon-only quiet" data-close-dialog="auditNoteModal" aria-label="Close modal">
+          <i class="fas fa-times" aria-hidden="true"></i>
+        </button>
+      </div>
+      <div class="dialog-body">
+        <div class="callout-note">
+          <i class="fas fa-lock" style="margin-top:2px;" aria-hidden="true"></i>
+          <span>Core forensic metrics (redacted SQL, bytes scanned, disk spill, and Decimal128 credits) are immutable. Annotations update the operational summary only.</span>
+        </div>
+        <div class="field">
+          <label for="auditNoteQueryInput">Query Execution Code</label>
+          <input id="auditNoteQueryInput" class="ctrl-input mono" type="text" readonly>
+        </div>
+        <div class="field">
+          <label for="auditNoteSummaryInput">Triage &amp; Bottleneck Summary</label>
+          <textarea id="auditNoteSummaryInput" class="ctrl-textarea" rows="3" required></textarea>
+        </div>
+      </div>
+      <div class="dialog-foot">
+        <button type="button" class="btn" data-close-dialog="auditNoteModal">Cancel</button>
+        <button type="submit" class="btn primary" id="auditNoteSaveBtn" style="color: #ffffff !important;">
+          <i class="fas fa-check" aria-hidden="true"></i>
+          <span>Save Annotation</span>
+        </button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Ask Rapider Plan Profiler Copilot Modal -->
+  <dialog id="askRapiderModal" class="rapider-dialog" aria-labelledby="askRapiderTitle">
+    <div class="dialog-head">
+      <h3 class="dialog-title" id="askRapiderTitle">
+        <i class="fas fa-wand-magic-sparkles" style="color:var(--primary);margin-right:7px;" aria-hidden="true"></i>
+        Ask Rapider — Execution Plan &amp; Rewrite Copilot
+      </h3>
+      <button type="button" class="btn icon-only quiet" data-close-dialog="askRapiderModal" aria-label="Close Copilot">
+        <i class="fas fa-times" aria-hidden="true"></i>
+      </button>
+    </div>
+    <div class="dialog-body">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" class="pill-btn" data-ai-preset="Explain the primary operator bottleneck, disk spillage root cause, and partition pruning ratio for this execution.">Bottleneck &amp; disk spill</button>
+        <button type="button" class="pill-btn" data-ai-preset="Generate clustering key DDL and predicate rewrite to minimize bytes scanned and credit burn.">Clustering &amp; SQL rewrite</button>
+        <button type="button" class="pill-btn" data-ai-preset="Assess cluster sizing, result-cache eligibility, and FinOps cost impact for this workload.">Cluster sizing &amp; FinOps</button>
+      </div>
+      <textarea id="askRapiderInput" class="ai-textarea">Explain the primary operator bottleneck, disk spillage root cause, and partition pruning ratio for this execution.</textarea>
+      <div id="askRapiderAnswer" class="ai-response-box"></div>
+    </div>
+    <div class="dialog-foot">
+      <button type="button" class="btn" data-close-dialog="askRapiderModal">Close</button>
+      <button type="button" class="btn primary" id="askRapiderRunBtn" style="color: #ffffff !important;">
+        <i class="fas fa-paper-plane" aria-hidden="true"></i>
+        <span>Analyze Execution Plan</span>
+      </button>
+    </div>
+  </dialog>
+
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <script data-collapsible-sidebar>
+    (function () {
+      const STORAGE_KEY = 'rapider_sidebar_collapsed';
+      const shell = document.getElementById('appShell');
+      const sidebar = document.getElementById('suiteSidebar');
+      const shade = document.getElementById('sidebarShade');
+
+      function setCollapsed(collapsed) {
+        if (!sidebar || !shell) return;
+        sidebar.classList.toggle('sidebar-collapsed', Boolean(collapsed));
+        shell.classList.toggle('sidebar-collapsed', Boolean(collapsed));
+        try {
+          localStorage.setItem(STORAGE_KEY, collapsed ? 'true' : 'false');
+        } catch (_) {}
+      }
+
+      try {
+        if (localStorage.getItem(STORAGE_KEY) === 'true') {
+          setCollapsed(true);
+        }
+      } catch (_) {}
+
+      window.addEventListener('click', function (ev) {
+        const target = ev.target && ev.target.closest ? ev.target : null;
+        if (!target) return;
+
+        const menuBtn = target.closest('[data-action="menu"]');
+        if (menuBtn && sidebar) {
+          ev.preventDefault();
+          sidebar.classList.add('mobile-open');
+          if (shade) shade.classList.add('visible');
+          return;
+        }
+
+        const closeMenuBtn = target.closest('[data-action="close-menu"]');
+        if (closeMenuBtn && sidebar) {
+          ev.preventDefault();
+          sidebar.classList.remove('mobile-open');
+          if (shade) shade.classList.remove('visible');
+          return;
+        }
+
+        const collapseBtn = target.closest('.sidebar-collapse-btn');
+        if (collapseBtn) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          setCollapsed(true);
+          return;
+        }
+
+        const expandBtn = target.closest('[data-action="expand-sidebar"]');
+        if (expandBtn && sidebar && sidebar.classList.contains('sidebar-collapsed')) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          setCollapsed(false);
+          return;
+        }
+      }, true);
+    })();
+  </script>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const FILTER_STORAGE_KEY = 'dat_query_history_filters';
+      const CREDIT_USD_RATE = 3.0;
+
+      function esc(val) {
+        return String(val == null ? '' : val)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+      window.esc = esc;
+
+      function toast(message, type) {
+        const stack = document.getElementById('toastStack');
+        if (!stack) return;
+        const item = document.createElement('div');
+        item.className = 'toast-item ' + (type || 'info');
+        const iconCls = type === 'success' ? 'fa-circle-check' : (type === 'error' ? 'fa-circle-exclamation' : 'fa-circle-info');
+        item.innerHTML = '<i class="fas ' + iconCls + '" aria-hidden="true"></i><span>' + esc(message) + '</span>';
+        stack.appendChild(item);
+        setTimeout(function () {
+          item.remove();
+        }, 4200);
+      }
+      window.toast = toast;
+
+      function notify(type, message) {
+        if (window.rapiderApi && typeof window.rapiderApi.showNotification === 'function') {
+          window.rapiderApi.showNotification({ type: type || 'info', message: message });
+        } else {
+          toast(message, type);
+        }
+      }
+
+      /* Complete authentic preview fallback aligned 1:1 with sample-data.json using clean non-zero IDs */
+      const PREVIEW_DATA = {
+        DatDatabaseCatalog: [
+          { id: 'cat-prod-marts', databaseName: 'PROD_WAREHOUSE', schemaName: 'MARTS', environment: 'PROD', layerType: 'MARTS', isDeleted: false },
+          { id: 'cat-prod-stg', databaseName: 'PROD_WAREHOUSE', schemaName: 'STAGING', environment: 'PROD', layerType: 'STAGING', isDeleted: false },
+          { id: 'cat-lake-raw', databaseName: 'PROD_LAKEHOUSE', schemaName: 'RAW', environment: 'PROD', layerType: 'RAW', isDeleted: false },
+          { id: 'cat-suite-mir', databaseName: 'RAPIDER_CANONICAL', schemaName: 'SUITE_MIRROR', environment: 'PROD', layerType: 'SUITE_MIRROR', isDeleted: false }
+        ],
+        DatWarehouseTable: [
+          { id: 'tbl-fin-inv', catalogId: 'cat-prod-marts', tableName: 'fin_invoices', tableFormat: 'NATIVE_COLUMNAR', partitionKeys: ['invoice_month'], clusterKeys: ['invoice_date', 'entity_code'], rowCount: 18450200, compressedBytes: 5175435264, isDeleted: false },
+          { id: 'tbl-cust-ltv', catalogId: 'cat-prod-marts', tableName: 'customer_ltv', tableFormat: 'DYNAMIC_TABLE', partitionKeys: ['cohort_quarter'], clusterKeys: ['segment_tier', 'customer_id'], rowCount: 2840120, compressedBytes: 1202590842, isDeleted: false },
+          { id: 'tbl-rev-day', catalogId: 'cat-prod-marts', tableName: 'revenue_daily_rollup', tableFormat: 'DYNAMIC_TABLE', partitionKeys: ['revenue_date'], clusterKeys: ['region_code', 'product_line'], rowCount: 412500, compressedBytes: 155189248, isDeleted: false },
+          { id: 'tbl-ice-clk', catalogId: 'cat-lake-raw', tableName: 'clickstream_events', tableFormat: 'APACHE_ICEBERG', partitionKeys: ['event_date'], clusterKeys: ['session_id', 'event_type'], rowCount: 482190000, compressedBytes: 41231686041, isDeleted: false },
+          { id: 'tbl-ice-iot', catalogId: 'cat-lake-raw', tableName: 'iot_telemetry_iceberg', tableFormat: 'APACHE_ICEBERG', partitionKeys: ['ingested_date'], clusterKeys: ['device_region', 'sensor_id'], rowCount: 196400000, compressedBytes: 17394617548, isDeleted: false },
+          { id: 'tbl-stg-pay', catalogId: 'cat-prod-stg', tableName: 'stg_stripe_payments', tableFormat: 'NATIVE_COLUMNAR', partitionKeys: ['captured_at'], clusterKeys: ['customer_id'], rowCount: 9210800, compressedBytes: 2308544921, isDeleted: false },
+          { id: 'tbl-mir-crm', catalogId: 'cat-suite-mir', tableName: 'crm_opportunities', tableFormat: 'SUITE_SHORTCUT', partitionKeys: [], clusterKeys: ['stage_name'], rowCount: 384900, compressedBytes: 0, isDeleted: false }
+        ],
+        DatComputeCluster: [
+          { id: 'prv-clu-def-xs', code: 'DEFAULT_ANALYTICS', name: 'Default Serverless Analytics', workloadType: 'ADHOC_ANALYST', sizeTier: 'XS', state: 'RUNNING', maxBytesScannedPerQuery: 53687091200, isDeleted: false },
+          { id: 'prv-clu-etl-l', code: 'ETL_INGEST_PROD', name: 'Production ELT Ingestion Pool', workloadType: 'ETL_INGEST', sizeTier: 'L', state: 'RUNNING', maxBytesScannedPerQuery: 2199023255552, isDeleted: false },
+          { id: 'prv-clu-bi-m', code: 'BI_REPORTING_EXEC', name: 'Executive BI Multi-Cluster Pool', workloadType: 'BI_REPORTING', sizeTier: 'M', state: 'RUNNING', maxBytesScannedPerQuery: 214748364800, isDeleted: false },
+          { id: 'prv-clu-adhoc-xs', code: 'ADHOC_ANALYST', name: 'Ad-Hoc SQL Exploration Pool', workloadType: 'ADHOC_ANALYST', sizeTier: 'XS', state: 'SUSPENDED', maxBytesScannedPerQuery: 53687091200, isDeleted: false },
+          { id: 'prv-clu-cmp-xl', code: 'LAKEHOUSE_COMPACT_XL', name: 'Iceberg Compaction & Backfill', workloadType: 'ETL_INGEST', sizeTier: 'XL', state: 'RESIZING', maxBytesScannedPerQuery: 5497558138880, isDeleted: false },
+          { id: 'prv-clu-ds-2xl', code: 'DS_ML_PUSHDOWN', name: 'Data Science Feature Pushdown', workloadType: 'DATA_SCIENCE', sizeTier: '2XL', state: 'SUSPENDED_BY_QUOTA', maxBytesScannedPerQuery: 1099511627776, isDeleted: false }
+        ],
+        DatSavedSqlWorksheet: [
+          { id: 'prv-ws-arr-01', recordCode: 'WS-ARR-01', title: 'CRM Opportunities vs. Finance Invoices ARR Bridge', folderName: 'Executive Revenue', isDeleted: false },
+          { id: 'prv-ws-ltv-02', recordCode: 'WS-LTV-02', title: 'Customer LTV Cohort Retention (90-Day Dynamic)', folderName: 'Executive Revenue', isDeleted: false },
+          { id: 'prv-ws-clk-03', recordCode: 'WS-CLK-03', title: 'Iceberg Clickstream Funnel Conversion', folderName: 'Product Telemetry', isDeleted: false },
+          { id: 'prv-ws-fin-04', recordCode: 'WS-FIN-04', title: 'FinOps Top Credit Consumers by Department', folderName: 'FinOps & Governance', isDeleted: false },
+          { id: 'prv-ws-stg-05', recordCode: 'WS-STG-05', title: 'Staging Payments Reconciliation AS OF Audit', folderName: 'Data Engineering', isDeleted: false }
+        ],
+        DatQueryExecution: [
+          {
+            id: 'prv-qry-99412',
+            computeClusterId: 'prv-clu-bi-m',
+            worksheetId: 'prv-ws-ltv-02',
+            callerAppKey: 'bi-dashboards',
+            executedByUserId: 'usr-sophia-laurent',
+            sqlFingerprint: 'fp-8841a9c2',
+            sqlPreviewRedacted: 'SELECT cohort_quarter, segment_tier, SUM(lifetime_net_usd) FROM PROD_WAREHOUSE.MARTS.customer_ltv JOIN PROD_WAREHOUSE.MARTS.fin_invoices ON customer_id = account_id WHERE cohort_quarter >= ? GROUP BY 1, 2 ORDER BY 1 DESC',
+            status: 'SUCCEEDED',
+            startedAt: '2026-12-07T13:12:00Z',
+            completedAt: '2026-12-07T13:12:18Z',
+            durationMs: 18420,
+            bytesScanned: 9421803520,
+            bytesSpilled: 1288490188,
+            creditsConsumed: 0.4125,
+            planSummaryJson: {
+              pruningRatioPct: 64.2,
+              partitionsScanned: 18,
+              partitionsTotal: 50,
+              spilledToDiskBytes: 1288490188,
+              cacheHit: false,
+              operators: [
+                { id: 'op-1', name: 'TableScan', table: 'PROD_WAREHOUSE.MARTS.fin_invoices', durationMs: 4210, rowsOut: 6420100, pctTime: 22.8, warning: 'Scanned 18/50 partitions; add filter on invoice_month' },
+                { id: 'op-2', name: 'Filter', detail: 'cohort_quarter >= ?', durationMs: 1180, rowsOut: 2840120, pctTime: 6.4, warning: null },
+                { id: 'op-3', name: 'HashJoin', detail: 'customer_id = account_id', durationMs: 9640, rowsOut: 2840120, pctTime: 52.3, warning: '1.20 GB spilled to local SSD; consider clustering fin_invoices by (account_id)' },
+                { id: 'op-4', name: 'HashAggregate', detail: 'GROUP BY cohort_quarter, segment_tier', durationMs: 2510, rowsOut: 48, pctTime: 13.6, warning: null },
+                { id: 'op-5', name: 'Sort', detail: 'ORDER BY cohort_quarter DESC', durationMs: 880, rowsOut: 48, pctTime: 4.9, warning: null }
+              ],
+              optimizationHints: [
+                'Cluster PROD_WAREHOUSE.MARTS.fin_invoices on (account_id, invoice_date) to eliminate 1.20 GB HashJoin disk spill.',
+                'Add explicit invoice_month predicate to raise partition pruning from 64.2% to >92%.'
+              ]
+            },
+            idempotencyKey: 'idem-qry-99412',
+            recordCode: 'QRY-99412',
+            title: 'QRY-99412 · LTV & Invoice Cohort Join',
+            ownerName: 'Sophia Laurent (Director, Revenue BI)',
+            primaryAttrValue: 'BI_REPORTING_EXEC',
+            secondaryAttrValue: 'bi-dashboards',
+            operationalSummary: 'HashJoin spilled 1.20 GB to disk on unclustered account_id join key (64.2% partition pruning).',
+            isDeleted: false,
+            version: 1
+          },
+          {
+            id: 'prv-qry-99418',
+            computeClusterId: 'prv-clu-etl-l',
+            worksheetId: 'prv-ws-stg-05',
+            callerAppKey: 'data-integration',
+            executedByUserId: 'svc-etl-runner',
+            sqlFingerprint: 'fp-4190c3e1',
+            sqlPreviewRedacted: 'MERGE INTO PROD_WAREHOUSE.STAGING.stg_stripe_payments t USING RAW_STRIPE_DELTA s ON t.charge_id = s.charge_id WHEN MATCHED THEN UPDATE SET settled_amount_usd = ?',
+            status: 'RUNNING',
+            startedAt: '2026-12-07T13:38:10Z',
+            completedAt: null,
+            durationMs: 47200,
+            bytesScanned: 3113851289,
+            bytesSpilled: 0,
+            creditsConsumed: 0.285,
+            planSummaryJson: {
+              pruningRatioPct: 88.5,
+              partitionsScanned: 3,
+              partitionsTotal: 26,
+              spilledToDiskBytes: 0,
+              cacheHit: false,
+              operators: [
+                { id: 'op-1', name: 'TableScan', table: 'PROD_WAREHOUSE.STAGING.stg_stripe_payments', durationMs: 14100, rowsOut: 1420000, pctTime: 30, warning: null },
+                { id: 'op-2', name: 'MergeJoin', detail: 'charge_id = charge_id', durationMs: 33100, rowsOut: 184200, pctTime: 70, warning: null }
+              ],
+              optimizationHints: []
+            },
+            idempotencyKey: 'idem-qry-99418',
+            recordCode: 'QRY-99418',
+            title: 'QRY-99418 · Stripe CDC Merge',
+            ownerName: 'Marcus Vance (Senior Data Engineer)',
+            primaryAttrValue: 'ETL_INGEST_PROD',
+            secondaryAttrValue: 'data-integration',
+            operationalSummary: 'Active #098 CDC incremental merge into stg_stripe_payments.',
+            isDeleted: false,
+            version: 1
+          },
+          {
+            id: 'prv-qry-99419',
+            computeClusterId: 'prv-clu-bi-m',
+            worksheetId: 'prv-ws-ltv-02',
+            callerAppKey: 'bi-dashboards',
+            executedByUserId: 'usr-bi-viewer',
+            sqlFingerprint: 'fp-7712b4a0',
+            sqlPreviewRedacted: 'SELECT region_code, SUM(arr_usd) FROM PROD_WAREHOUSE.MARTS.revenue_daily_rollup WHERE revenue_date >= ? GROUP BY 1',
+            status: 'QUEUED',
+            startedAt: '2026-12-07T13:39:50Z',
+            completedAt: null,
+            durationMs: 420,
+            bytesScanned: 0,
+            bytesSpilled: 0,
+            creditsConsumed: 0,
+            planSummaryJson: {
+              pruningRatioPct: 0,
+              partitionsScanned: 0,
+              partitionsTotal: 12,
+              spilledToDiskBytes: 0,
+              cacheHit: false,
+              operators: [
+                { id: 'op-1', name: 'QueueWait', detail: 'Awaiting slot on BI_REPORTING_EXEC', durationMs: 420, rowsOut: 0, pctTime: 100, warning: 'Queue depth: 1' }
+              ],
+              optimizationHints: []
+            },
+            idempotencyKey: 'idem-qry-99419',
+            recordCode: 'QRY-99419',
+            title: 'QRY-99419 · Executive ARR Region Refresh',
+            ownerName: 'Sophia Laurent (Director, Revenue BI)',
+            primaryAttrValue: 'BI_REPORTING_EXEC',
+            secondaryAttrValue: 'bi-dashboards',
+            operationalSummary: 'Queued behind dashboard refresh burst on BI_REPORTING_EXEC.',
+            isDeleted: false,
+            version: 1
+          },
+          {
+            id: 'prv-qry-99411',
+            computeClusterId: 'prv-clu-bi-m',
+            worksheetId: 'prv-ws-ltv-02',
+            callerAppKey: 'bi-dashboards',
+            executedByUserId: 'usr-sophia-laurent',
+            sqlFingerprint: 'fp-5518e2b7',
+            sqlPreviewRedacted: 'SELECT cohort_quarter, segment_tier, COUNT(*), AVG(lifetime_net_usd) FROM PROD_WAREHOUSE.MARTS.customer_ltv WHERE cohort_quarter >= ? GROUP BY 1, 2',
+            status: 'CACHED_HIT',
+            startedAt: '2026-12-07T13:29:10Z',
+            completedAt: '2026-12-07T13:29:10Z',
+            durationMs: 48,
+            bytesScanned: 0,
+            bytesSpilled: 0,
+            creditsConsumed: 0,
+            planSummaryJson: {
+              pruningRatioPct: 100,
+              partitionsScanned: 0,
+              partitionsTotal: 24,
+              spilledToDiskBytes: 0,
+              cacheHit: true,
+              operators: [
+                { id: 'op-1', name: 'ResultCacheHit', detail: 'Policy-scoped encrypted cache (0.00 cr)', durationMs: 48, rowsOut: 48, pctTime: 100, warning: null }
+              ],
+              optimizationHints: []
+            },
+            idempotencyKey: 'idem-qry-99411',
+            recordCode: 'QRY-99411',
+            title: 'QRY-99411 · LTV Snapshot Cache Hit',
+            ownerName: 'Sophia Laurent (Director, Revenue BI)',
+            primaryAttrValue: 'BI_REPORTING_EXEC',
+            secondaryAttrValue: 'bi-dashboards',
+            operationalSummary: 'Served in 48ms from policy-scoped encrypted result cache with zero compute credits.',
+            isDeleted: false,
+            version: 1
+          },
+          {
+            id: 'prv-qry-99415',
+            computeClusterId: 'prv-clu-adhoc-xs',
+            worksheetId: 'prv-ws-arr-01',
+            callerAppKey: 'data-warehouse',
+            executedByUserId: 'usr-noah-kowalski',
+            sqlFingerprint: 'fp-9920d1f4',
+            sqlPreviewRedacted: "SELECT o.stage_name, DATE_TRUNC('month', i.invoice_date), SUM(i.net_amount_usd) FROM RAPIDER_CANONICAL.SUITE_MIRROR.crm_opportunities o JOIN PROD_WAREHOUSE.MARTS.fin_invoices i ON o.account_name = i.entity_code WHERE i.invoice_date >= ? AND o.stage_name = ? GROUP BY 1, 2",
+            status: 'SUCCEEDED',
+            startedAt: '2026-12-07T12:48:00Z',
+            completedAt: '2026-12-07T12:48:01Z',
+            durationMs: 1180,
+            bytesScanned: 14889779,
+            bytesSpilled: 0,
+            creditsConsumed: 0.002,
+            planSummaryJson: {
+              pruningRatioPct: 94.8,
+              partitionsScanned: 2,
+              partitionsTotal: 38,
+              spilledToDiskBytes: 0,
+              cacheHit: false,
+              operators: [
+                { id: 'op-1', name: 'TableScan', table: 'RAPIDER_CANONICAL.SUITE_MIRROR.crm_opportunities', durationMs: 310, rowsOut: 14200, pctTime: 26.3, warning: null },
+                { id: 'op-2', name: 'TableScan', table: 'PROD_WAREHOUSE.MARTS.fin_invoices', durationMs: 420, rowsOut: 82400, pctTime: 35.6, warning: null },
+                { id: 'op-3', name: 'HashJoin', detail: 'account_name = entity_code', durationMs: 340, rowsOut: 11800, pctTime: 28.8, warning: null },
+                { id: 'op-4', name: 'HashAggregate', detail: 'GROUP BY 1, 2', durationMs: 110, rowsOut: 18, pctTime: 9.3, warning: null }
+              ],
+              optimizationHints: []
+            },
+            idempotencyKey: 'idem-qry-99415',
+            recordCode: 'QRY-99415',
+            title: 'QRY-99415 · Cross-Suite ARR Bridge',
+            ownerName: 'Noah Kowalski (Analytics Engineer)',
+            primaryAttrValue: 'ADHOC_ANALYST',
+            secondaryAttrValue: 'data-warehouse',
+            operationalSummary: 'Dry-run matched 14.2 MB scanned and 0.0020 credits on ADHOC_ANALYST (XS).',
+            isDeleted: false,
+            version: 1
+          },
+          {
+            id: 'prv-qry-99409',
+            computeClusterId: 'prv-clu-adhoc-xs',
+            worksheetId: 'prv-ws-clk-03',
+            callerAppKey: 'data-warehouse',
+            executedByUserId: 'usr-junior-analyst',
+            sqlFingerprint: 'fp-1104f9a3',
+            sqlPreviewRedacted: 'SELECT * FROM PROD_LAKEHOUSE.RAW.clickstream_events c CROSS JOIN PROD_LAKEHOUSE.RAW.iot_telemetry_iceberg i',
+            status: 'ABORTED_SCAN_CAP',
+            startedAt: '2026-12-07T11:42:00Z',
+            completedAt: '2026-12-07T11:42:00Z',
+            durationMs: 112,
+            bytesScanned: 5277655813324,
+            bytesSpilled: 0,
+            creditsConsumed: 0,
+            planSummaryJson: {
+              pruningRatioPct: 0,
+              partitionsScanned: 420,
+              partitionsTotal: 420,
+              spilledToDiskBytes: 0,
+              cacheHit: false,
+              operators: [
+                { id: 'op-1', name: 'DryRunScanGuard', detail: 'Estimated 4.80 TB exceeds 50 GB maxBytesScannedPerQuery', durationMs: 112, rowsOut: 0, pctTime: 100, warning: 'Cartesian cross-join blocked pre-execution' }
+              ],
+              optimizationHints: [
+                'Replace CROSS JOIN with keyed join and add event_date partition filter.'
+              ]
+            },
+            idempotencyKey: 'idem-qry-99409',
+            recordCode: 'QRY-99409',
+            title: 'QRY-99409 · Blocked 4.8 TB Cross-Join',
+            ownerName: 'David Park (FinOps Controller)',
+            primaryAttrValue: 'ADHOC_ANALYST',
+            secondaryAttrValue: 'data-warehouse',
+            operationalSummary: 'Deterministic pre-flight rejection: 4.8 TB estimated scan exceeded ADHOC_ANALYST 50 GB cap.',
+            isDeleted: false,
+            version: 1
+          },
+          {
+            id: 'prv-qry-99407',
+            computeClusterId: 'prv-clu-ds-2xl',
+            worksheetId: null,
+            callerAppKey: 'platform-notebooks',
+            executedByUserId: 'usr-ml-scientist',
+            sqlFingerprint: 'fp-6632a8d5',
+            sqlPreviewRedacted: 'SELECT sensor_id, AVG(temperature_c) FROM PROD_LAKEHOUSE.RAW.iot_telemetry_iceberg WHERE ingested_date >= ? GROUP BY 1',
+            status: 'BLOCKED_QUOTA',
+            startedAt: '2026-12-07T11:08:00Z',
+            completedAt: '2026-12-07T11:08:00Z',
+            durationMs: 35,
+            bytesScanned: 0,
+            bytesSpilled: 0,
+            creditsConsumed: 0,
+            planSummaryJson: {
+              pruningRatioPct: 0,
+              partitionsScanned: 0,
+              partitionsTotal: 90,
+              spilledToDiskBytes: 0,
+              cacheHit: false,
+              operators: [
+                { id: 'op-1', name: 'ResourceMonitorGate', detail: 'MON-DS-CAP at 100.0% (800/800 cr)', durationMs: 35, rowsOut: 0, pctTime: 100, warning: 'Cluster DS_ML_PUSHDOWN is SUSPENDED_BY_QUOTA' }
+              ],
+              optimizationHints: [
+                'Request quota increase on WI-FINOPS-2026-104 or route to DEFAULT_ANALYTICS.'
+              ]
+            },
+            idempotencyKey: 'idem-qry-99407',
+            recordCode: 'QRY-99407',
+            title: 'QRY-99407 · Notebook Pushdown Quota Block',
+            ownerName: 'Elena Rostova (Principal Data Architect)',
+            primaryAttrValue: 'DS_ML_PUSHDOWN',
+            secondaryAttrValue: 'platform-notebooks',
+            operationalSummary: 'Rejected because DS_ML_PUSHDOWN reached 100% of Data Science Pushdown Hard Cap.',
+            isDeleted: false,
+            version: 1
+          },
+          {
+            id: 'prv-qry-99405',
+            computeClusterId: 'prv-clu-adhoc-xs',
+            worksheetId: 'prv-ws-clk-03',
+            callerAppKey: 'data-warehouse',
+            executedByUserId: 'usr-liam-chen',
+            sqlFingerprint: 'fp-2291b7c0',
+            sqlPreviewRedacted: 'SELECT session_id, COUNT(*) FROM PROD_LAKEHOUSE.RAW.clickstream_events WHERE page_path LIKE ? GROUP BY 1 ORDER BY 2 DESC',
+            status: 'ABORTED_TIMEOUT',
+            startedAt: '2026-12-07T10:02:00Z',
+            completedAt: '2026-12-07T10:07:00Z',
+            durationMs: 300000,
+            bytesScanned: 41875931136,
+            bytesSpilled: 2415919104,
+            creditsConsumed: 1.667,
+            planSummaryJson: {
+              pruningRatioPct: 12,
+              partitionsScanned: 88,
+              partitionsTotal: 100,
+              spilledToDiskBytes: 2415919104,
+              cacheHit: false,
+              operators: [
+                { id: 'op-1', name: 'TableScan', table: 'PROD_LAKEHOUSE.RAW.clickstream_events', durationMs: 210000, rowsOut: 194000000, pctTime: 70, warning: 'Wildcard LIKE prevented Iceberg min/max pruning' },
+                { id: 'op-2', name: 'HashAggregate', detail: 'High-cardinality GROUP BY session_id', durationMs: 90000, rowsOut: 0, pctTime: 30, warning: 'Aborted at 300s maxStatementTimeoutSeconds' }
+              ],
+              optimizationHints: [
+                'Filter on partition key event_date before evaluating page_path LIKE.'
+              ]
+            },
+            idempotencyKey: 'idem-qry-99405',
+            recordCode: 'QRY-99405',
+            title: 'QRY-99405 · Unbounded Session Aggregation Timeout',
+            ownerName: 'Liam Chen (Staff Systems Architect)',
+            primaryAttrValue: 'ADHOC_ANALYST',
+            secondaryAttrValue: 'data-warehouse',
+            operationalSummary: 'Terminated cleanly at 300s statement timeout; 2.25 GB memory spill due to high-cardinality session_id.',
+            isDeleted: false,
+            version: 1
+          },
+          {
+            id: 'prv-qry-99403',
+            computeClusterId: 'prv-clu-def-xs',
+            worksheetId: 'prv-ws-arr-01',
+            callerAppKey: 'data-warehouse',
+            executedByUserId: 'usr-noah-kowalski',
+            sqlFingerprint: 'fp-3092d1e8',
+            sqlPreviewRedacted: 'DELETE FROM RAPIDER_CANONICAL.SUITE_MIRROR.crm_opportunities WHERE stage_name = ?',
+            status: 'FAILED',
+            startedAt: '2026-12-07T09:14:00Z',
+            completedAt: '2026-12-07T09:14:00Z',
+            durationMs: 28,
+            bytesScanned: 0,
+            bytesSpilled: 0,
+            creditsConsumed: 0,
+            planSummaryJson: {
+              pruningRatioPct: 0,
+              partitionsScanned: 0,
+              partitionsTotal: 1,
+              spilledToDiskBytes: 0,
+              cacheHit: false,
+              operators: [
+                { id: 'op-1', name: 'PolicyGuard', detail: '403 Read-Only Canonical Mirror (SUITE_SHORTCUT)', durationMs: 28, rowsOut: 0, pctTime: 100, warning: 'DML/DDL mutations rejected on SUITE_SHORTCUT' }
+              ],
+              optimizationHints: [
+                'Clone or materialize into PROD_WAREHOUSE.STAGING before running transformations.'
+              ]
+            },
+            idempotencyKey: 'idem-qry-99403',
+            recordCode: 'QRY-99403',
+            title: 'QRY-99403 · Rejected Read-Only Mirror Mutation',
+            ownerName: 'Amira Al-Mansoor (Governance Lead)',
+            primaryAttrValue: 'DEFAULT_ANALYTICS',
+            secondaryAttrValue: 'data-warehouse',
+            operationalSummary: 'Deterministically rejected DELETE on SUITE_SHORTCUT table crm_opportunities.',
+            isDeleted: false,
+            version: 1
+          }
+        ]
+      };
+
+      const state = {
+        executions: [],
+        clusters: [],
+        worksheets: [],
+        tables: [],
+        catalogs: [],
+        activeExecutionId: null,
+        selectedOperatorId: null,
+        metricMode: 'time',
+        opSearch: '',
+        opFilter: 'ALL',
+        liveTickOffsetMs: 0,
+        liveTickPaused: false
+      };
+
+      function clearSwrCaches(entityName) {
+        if (window.rapiderApi && typeof window.rapiderApi.clearCache === 'function') {
+          try { window.rapiderApi.clearCache(entityName); } catch (_) {}
+        }
+        try {
+          const keys = Object.keys(sessionStorage);
+          for (let i = 0; i < keys.length; i++) {
+            const k = keys[i];
+            if ((k.indexOf('swr_find_') === 0 || k.indexOf('swr_count_') === 0) && k.indexOf(entityName) !== -1) {
+              sessionStorage.removeItem(k);
+            }
+          }
+        } catch (_) {}
+      }
+
+      function navigateToRoute(parts) {
+        if (window.rapiderApi && typeof window.rapiderApi.navigate === 'function') {
+          window.rapiderApi.navigate(parts);
+        } else {
+          window.location.hash = '#/' + parts.map(function (p) { return encodeURIComponent(p); }).join('/');
+        }
+      }
+
+      function resolveIncomingQueryId() {
+        if (window.rapiderApi && typeof window.rapiderApi.getRouteParam === 'function') {
+          const pId = window.rapiderApi.getRouteParam('id');
+          if (pId) return pId;
+        }
+        try {
+          const sp = new URLSearchParams(window.location.search || '');
+          const qId = sp.get('id');
+          if (qId) return qId;
+        } catch (_) {}
+        const hash = String(window.location.hash || '');
+        const cleanHash = hash.split('?')[0];
+        const parts = cleanHash.replace(/^#?\//, '').split('/').filter(Boolean);
+        if (parts.length >= 2 && parts[0] === 'query-profile-detail') {
+          return decodeURIComponent(parts[1]);
+        }
+        const qPart = hash.split('?')[1];
+        if (qPart) {
+          try {
+            const hp = new URLSearchParams(qPart);
+            const hId = hp.get('id');
+            if (hId) return hId;
+          } catch (_) {}
+        }
+        return null;
+      }
+
+      function formatBytes(bytes) {
+        const b = Number(bytes || 0);
+        if (b <= 0) return '0 B';
+        const units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
+        let val = b;
+        let idx = 0;
+        while (val >= 1024 && idx < units.length - 1) {
+          val /= 1024;
+          idx++;
+        }
+        return (val >= 100 ? val.toFixed(0) : val.toFixed(2)) + ' ' + units[idx];
+      }
+
+      function formatDuration(ms) {
+        const m = Math.max(0, Number(ms || 0));
+        if (m < 1000) return m + 'ms';
+        if (m < 60000) return (m / 1000).toFixed(2) + 's';
+        const mins = Math.floor(m / 60000);
+        const secs = ((m % 60000) / 1000).toFixed(1);
+        return mins + 'm ' + secs + 's';
+      }
+
+      function formatRows(rows) {
+        const r = Number(rows || 0);
+        if (r >= 1e9) return (r / 1e9).toFixed(2) + 'B';
+        if (r >= 1e6) return (r / 1e6).toFixed(2) + 'M';
+        if (r >= 1e3) return (r / 1e3).toFixed(1) + 'K';
+        return r.toLocaleString();
+      }
+
+      function formatCredits(val) {
+        return Number(val || 0).toFixed(4) + ' cr';
+      }
+
+      function formatUsd(credits) {
+        return '$' + (Number(credits || 0) * CREDIT_USD_RATE).toFixed(2);
+      }
+
+      function formatUtcTime(iso) {
+        if (!iso) return 'In progress';
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return String(iso);
+        return d.toISOString().replace('T', ' ').replace(/\.\d+Z$/, ' UTC');
+      }
+
+      function getStatusTagHtml(status, onDarkHero) {
+        if (onDarkHero) {
+          switch (status) {
+            case 'RUNNING': return '<span class="tag tag-hero"><span class="pulse-dot" aria-hidden="true"></span>RUNNING</span>';
+            case 'QUEUED': return '<span class="tag tag-hero-warn"><span class="pulse-dot-amber" aria-hidden="true"></span>QUEUED</span>';
+            case 'SUCCEEDED': return '<span class="tag tag-hero-success"><i class="fas fa-check" aria-hidden="true"></i>SUCCEEDED</span>';
+            case 'CACHED_HIT': return '<span class="tag tag-hero-success"><i class="fas fa-bolt" aria-hidden="true"></i>CACHED_HIT (&lt;100ms)</span>';
+            case 'ABORTED_SCAN_CAP':
+            case 'BLOCKED_QUOTA':
+            case 'FAILED': return '<span class="tag tag-hero-danger"><i class="fas fa-shield-halved" aria-hidden="true"></i>' + esc(status) + '</span>';
+            case 'ABORTED_TIMEOUT': return '<span class="tag tag-hero-warn"><i class="fas fa-hourglass-end" aria-hidden="true"></i>ABORTED_TIMEOUT</span>';
+            default: return '<span class="tag tag-hero">' + esc(status || 'UNKNOWN') + '</span>';
+          }
+        }
+        switch (status) {
+          case 'RUNNING': return '<span class="tag tag-info"><span class="pulse-dot" aria-hidden="true"></span>RUNNING</span>';
+          case 'QUEUED': return '<span class="tag tag-warning"><span class="pulse-dot-amber" aria-hidden="true"></span>QUEUED</span>';
+          case 'SUCCEEDED': return '<span class="tag tag-success"><i class="fas fa-check" aria-hidden="true"></i>SUCCEEDED</span>';
+          case 'CACHED_HIT': return '<span class="tag tag-primary"><i class="fas fa-bolt" aria-hidden="true"></i>CACHED_HIT</span>';
+          case 'ABORTED_SCAN_CAP':
+          case 'BLOCKED_QUOTA':
+          case 'FAILED': return '<span class="tag tag-danger"><i class="fas fa-shield-halved" aria-hidden="true"></i>' + esc(status) + '</span>';
+          case 'ABORTED_TIMEOUT': return '<span class="tag tag-warning"><i class="fas fa-hourglass-end" aria-hidden="true"></i>ABORTED_TIMEOUT</span>';
+          default: return '<span class="tag tag-neutral">' + esc(status || 'UNKNOWN') + '</span>';
+        }
+      }
+
+      function getActiveExecution() {
+        return state.executions.find(function (q) { return q.id === state.activeExecutionId; }) || state.executions[0] || null;
+      }
+
+      function resolveCluster(exec) {
+        if (!exec) return { code: 'DEFAULT_ANALYTICS', sizeTier: 'XS', name: 'Default Serverless Analytics' };
+        const byId = state.clusters.find(function (c) { return c.id === exec.computeClusterId; });
+        if (byId) return byId;
+        if (exec.primaryAttrValue) {
+          const byCode = state.clusters.find(function (c) { return c.code === exec.primaryAttrValue; });
+          if (byCode) return byCode;
+        }
+        return { code: exec.primaryAttrValue || 'DEFAULT_ANALYTICS', sizeTier: 'XS', name: 'Warehouse Cluster' };
+      }
+
+      function resolveWorksheet(exec) {
+        if (!exec || !exec.worksheetId) return null;
+        return state.worksheets.find(function (w) { return w.id === exec.worksheetId; }) || null;
+      }
+
+      function resolveTableFromName(rawTableRef) {
+        if (!rawTableRef) return null;
+        const clean = String(rawTableRef).trim();
+        const shortName = clean.split('.').pop().toLowerCase();
+        return state.tables.find(function (t) {
+          return String(t.tableName || '').toLowerCase() === shortName;
+        }) || null;
+      }
+
+      function getCatalogLabelForTable(tbl) {
+        if (!tbl) return '';
+        const cat = state.catalogs.find(function (c) { return c.id === tbl.catalogId; });
+        return cat ? (cat.databaseName + '.' + cat.schemaName) : 'PROD_WAREHOUSE.MARTS';
+      }
+
+      function getOperators(exec) {
+        if (!exec || !exec.planSummaryJson || !Array.isArray(exec.planSummaryJson.operators)) {
+          return [];
+        }
+        return exec.planSummaryJson.operators;
+      }
+
+      function getOperatorToneClass(op, exec) {
+        if (!op) return 'tone-scan';
+        if (exec && (exec.status === 'ABORTED_SCAN_CAP' || exec.status === 'BLOCKED_QUOTA' || exec.status === 'FAILED')) {
+          return 'tone-danger';
+        }
+        if (op.warning) return 'tone-warn';
+        const nm = String(op.name || '').toLowerCase();
+        if (nm.indexOf('cache') !== -1) return 'tone-cache';
+        if (nm.indexOf('filter') !== -1) return 'tone-filter';
+        if (nm.indexOf('join') !== -1) return 'tone-join';
+        if (nm.indexOf('agg') !== -1) return 'tone-agg';
+        if (nm.indexOf('sort') !== -1) return 'tone-sort';
+        return 'tone-scan';
+      }
+
+      function getOperatorIcon(name) {
+        const nm = String(name || '').toLowerCase();
+        if (nm.indexOf('scan') !== -1) return 'fa-table';
+        if (nm.indexOf('filter') !== -1) return 'fa-filter';
+        if (nm.indexOf('join') !== -1) return 'fa-code-merge';
+        if (nm.indexOf('agg') !== -1) return 'fa-layer-group';
+        if (nm.indexOf('sort') !== -1) return 'fa-arrow-down-short-wide';
+        if (nm.indexOf('cache') !== -1) return 'fa-bolt';
+        if (nm.indexOf('guard') !== -1 || nm.indexOf('gate') !== -1) return 'fa-shield-halved';
+        if (nm.indexOf('queue') !== -1) return 'fa-hourglass-half';
+        return 'fa-microchip';
+      }
+
+      function openDialog(id) {
+        const dlg = document.getElementById(id);
+        if (!dlg) return;
+        if (typeof dlg.showModal === 'function') {
+          if (!dlg.open) dlg.showModal();
+        } else {
+          dlg.setAttribute('open', 'open');
+        }
+      }
+
+      function closeDialog(id) {
+        const dlg = document.getElementById(id);
+        if (!dlg) return;
+        if (typeof dlg.close === 'function' && dlg.open) {
+          dlg.close();
+        } else {
+          dlg.removeAttribute('open');
+        }
+      }
+
+      function copyText(text, label) {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(text).then(function () {
+            notify('success', label + ' copied to clipboard.');
+          }).catch(function () {
+            notify('info', label + ' ready.');
+          });
+        } else {
+          notify('success', label + ' copied.');
+        }
+      }
+
+      async function loadProfilerData() {
+        let executions = [];
+        let clusters = [];
+        let worksheets = [];
+        let tables = [];
+        let catalogs = [];
+
+        if (window.rapiderApi && typeof window.rapiderApi.findSWR === 'function') {
+          try {
+            const [qRes, cRes, wRes, tRes, catRes] = await Promise.all([
+              window.rapiderApi.findSWR('DatQueryExecution', {}).catch(function () { return null; }),
+              window.rapiderApi.findSWR('DatComputeCluster', {}).catch(function () { return null; }),
+              window.rapiderApi.findSWR('DatSavedSqlWorksheet', {}).catch(function () { return null; }),
+              window.rapiderApi.findSWR('DatWarehouseTable', {}).catch(function () { return null; }),
+              window.rapiderApi.findSWR('DatDatabaseCatalog', {}).catch(function () { return null; })
+            ]);
+            if (Array.isArray(qRes) && qRes.length > 0) executions = qRes.filter(function (x) { return x && x.isDeleted !== true; });
+            if (Array.isArray(cRes) && cRes.length > 0) clusters = cRes.filter(function (x) { return x && x.isDeleted !== true; });
+            if (Array.isArray(wRes) && wRes.length > 0) worksheets = wRes.filter(function (x) { return x && x.isDeleted !== true; });
+            if (Array.isArray(tRes) && tRes.length > 0) tables = tRes.filter(function (x) { return x && x.isDeleted !== true; });
+            if (Array.isArray(catRes) && catRes.length > 0) catalogs = catRes.filter(function (x) { return x && x.isDeleted !== true; });
+          } catch (_) {}
+        }
+
+        state.executions = executions.length > 0 ? executions : PREVIEW_DATA.DatQueryExecution.slice();
+        state.clusters = clusters.length > 0 ? clusters : PREVIEW_DATA.DatComputeCluster.slice();
+        state.worksheets = worksheets.length > 0 ? worksheets : PREVIEW_DATA.DatSavedSqlWorksheet.slice();
+        state.tables = tables.length > 0 ? tables : PREVIEW_DATA.DatWarehouseTable.slice();
+        state.catalogs = catalogs.length > 0 ? catalogs : PREVIEW_DATA.DatDatabaseCatalog.slice();
+
+        const incomingId = resolveIncomingQueryId();
+        let matched = null;
+        if (incomingId) {
+          matched = state.executions.find(function (q) {
+            return q.id === incomingId || q.recordCode === incomingId;
+          }) || null;
+        }
+        if (!matched) {
+          matched = state.executions.find(function (q) { return q.recordCode === 'QRY-99412'; }) || state.executions[0] || null;
+        }
+        state.activeExecutionId = matched ? matched.id : null;
+
+        const ops = getOperators(matched);
+        const flaggedOp = ops.find(function (o) { return Boolean(o.warning); }) || ops[0] || null;
+        state.selectedOperatorId = flaggedOp ? flaggedOp.id : null;
+      }
+
+      function renderPreservedFiltersChip() {
+        const chip = document.getElementById('preservedFiltersChip');
+        const txt = document.getElementById('preservedFiltersText');
+        if (!chip || !txt) return;
+        try {
+          const raw = sessionStorage.getItem(FILTER_STORAGE_KEY);
+          if (!raw) {
+            chip.style.display = 'none';
+            return;
+          }
+          const parsed = JSON.parse(raw);
+          const f = parsed && parsed.filters ? parsed.filters : {};
+          const activeParts = [];
+          if (f.status && f.status !== 'ALL') activeParts.push('Status: ' + f.status);
+          if (f.cluster && f.cluster !== 'ALL') activeParts.push('Cluster: ' + f.cluster);
+          if (f.callerApp && f.callerApp !== 'ALL') activeParts.push('Caller: ' + f.callerApp);
+          if (f.search) activeParts.push('Search');
+          if (f.anomaly && f.anomaly !== 'ALL') activeParts.push('Scope');
+          if (activeParts.length > 0) {
+            txt.textContent = 'Restores ' + activeParts.join(' · ');
+            chip.style.display = 'inline-flex';
+          } else {
+            chip.style.display = 'none';
+          }
+        } catch (_) {
+          chip.style.display = 'none';
+        }
+      }
+
+      function renderExecutionSwitcher() {
+        const sel = document.getElementById('executionSwitcherSelect');
+        if (!sel) return;
+        sel.innerHTML = state.executions.map(function (q) {
+          const code = q.recordCode || 'QRY';
+          const status = q.status || 'SUCCEEDED';
+          const selected = q.id === state.activeExecutionId ? ' selected' : '';
+          return '<option value="' + esc(q.id) + '"' + selected + '>' + esc(code) + ' · ' + esc(status) + ' (' + esc(formatDuration(q.durationMs)) + ')</option>';
+        }).join('');
+      }
+
+      function renderHeroAndBanners() {
+        const exec = getActiveExecution();
+        if (!exec) return;
+        const cluster = resolveCluster(exec);
+        const ws = resolveWorksheet(exec);
+        const plan = exec.planSummaryJson || {};
+        const isLive = exec.status === 'RUNNING' || exec.status === 'QUEUED';
+        const effectiveDuration = Number(exec.durationMs || 0) + (isLive ? state.liveTickOffsetMs : 0);
+
+        document.getElementById('crumbClusterCode').textContent = cluster.code || 'CLUSTER';
+        document.getElementById('crumbQueryCode').textContent = exec.recordCode || 'QRY';
+        document.getElementById('heroQueryCode').textContent = exec.recordCode || 'QRY';
+        document.getElementById('heroFingerprint').textContent = exec.sqlFingerprint || 'fp-0000';
+        document.getElementById('heroTitle').textContent = exec.title || ((exec.recordCode || 'Query') + ' · Execution Profile');
+        document.getElementById('heroSubtitle').textContent = exec.operationalSummary || 'Operator-level execution diagnostics and partition pruning telemetry.';
+
+        const badges = [
+          getStatusTagHtml(exec.status, true),
+          '<span class="tag tag-hero"><i class="fas fa-server" aria-hidden="true"></i>' + esc(cluster.code) + ' (' + esc(cluster.sizeTier || 'XS') + ')</span>',
+          '<span class="tag tag-hero"><i class="fas fa-plug" aria-hidden="true"></i>Caller: ' + esc(exec.callerAppKey || 'data-warehouse') + '</span>',
+          '<span class="tag tag-hero"><i class="fas fa-user" aria-hidden="true"></i>' + esc(exec.ownerName || exec.executedByUserId || 'Warehouse User') + '</span>'
+        ];
+        if (ws) {
+          badges.push('<span class="tag tag-hero"><i class="fas fa-file-code" aria-hidden="true"></i>' + esc(ws.recordCode || ws.title) + '</span>');
+        }
+        document.getElementById('heroBadgesRow').innerHTML = badges.join('');
+
+        const cancelBtn = document.getElementById('btnCancelActiveQuery');
+        if (cancelBtn) {
+          cancelBtn.style.display = isLive ? 'inline-flex' : 'none';
+        }
+
+        // KPI 1: Duration
+        const kpiDur = document.getElementById('kpiDuration');
+        kpiDur.textContent = formatDuration(effectiveDuration);
+        kpiDur.className = 'hero-metric-val tabular' + (exec.status === 'CACHED_HIT' ? ' success-tone' : (exec.status === 'ABORTED_TIMEOUT' ? ' danger-tone' : ''));
+        document.getElementById('kpiDurationSub').textContent = exec.status === 'CACHED_HIT'
+          ? 'Result cache fast-path (<100ms)'
+          : (isLive ? 'Live execution ticking · Started ' + formatUtcTime(exec.startedAt) : 'Completed ' + formatUtcTime(exec.completedAt));
+
+        // KPI 2: Pruning Ratio
+        const prunePct = Number(plan.pruningRatioPct || 0);
+        const pScanned = Number(plan.partitionsScanned || 0);
+        const pTotal = Number(plan.partitionsTotal || 0);
+        const kpiPrune = document.getElementById('kpiPruning');
+        kpiPrune.textContent = prunePct.toFixed(1) + '%';
+        kpiPrune.className = 'hero-metric-val tabular' + (prunePct >= 85 ? ' success-tone' : (prunePct >= 50 ? ' warn-tone' : ' danger-tone'));
+        const pruneBar = document.getElementById('kpiPruningBar');
+        pruneBar.style.width = Math.max(4, Math.min(100, prunePct)) + '%';
+        pruneBar.className = 'pruning-mini-fill' + (prunePct >= 85 ? '' : (prunePct >= 50 ? ' warn' : ' danger'));
+        document.getElementById('kpiPruningSub').textContent = pScanned + ' / ' + pTotal + ' partitions scanned';
+
+        // KPI 3: Disk Spillage & Scan
+        const spilled = Number(exec.bytesSpilled || plan.spilledToDiskBytes || 0);
+        const kpiSpill = document.getElementById('kpiSpill');
+        kpiSpill.textContent = spilled > 0 ? formatBytes(spilled) + ' spilled' : '0 B (In-Memory)';
+        kpiSpill.className = 'hero-metric-val tabular' + (spilled > 0 ? ' warn-tone' : ' success-tone');
+        document.getElementById('kpiScanSub').textContent = formatBytes(exec.bytesScanned || 0) + ' scanned';
+
+        // KPI 4: Credits Consumed
+        const creds = Number(exec.creditsConsumed || 0);
+        const kpiCred = document.getElementById('kpiCredits');
+        kpiCred.textContent = formatCredits(creds);
+        kpiCred.className = 'hero-metric-val tabular' + (creds === 0 ? ' success-tone' : '');
+        document.getElementById('kpiCreditsUsd').textContent = formatUsd(creds) + ' @ $3.00/cr';
+
+        // Conditional Diagnostic Banners
+        const banners = [];
+        if (spilled > 0) {
+          banners.push(
+            '<div class="diagnostic-banner warning">' +
+              '<div class="diagnostic-left">' +
+                '<i class="fas fa-hard-drive" aria-hidden="true"></i>' +
+                '<div><strong>Memory Spill Bottleneck Detected (' + esc(formatBytes(spilled)) + '):</strong> Join/aggregation exceeded cluster memory buffer and spilled to local NVMe SSD. Review the AI Partitioning &amp; Rewrite Advisor to eliminate spill.</div>' +
+              '</div>' +
+              '<button type="button" class="btn sm" data-scroll-advisor="true"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i><span>Jump to Rewrite Advisor</span></button>' +
+            '</div>'
+          );
+        }
+        if (exec.status === 'CACHED_HIT') {
+          banners.push(
+            '<div class="diagnostic-banner success">' +
+              '<div class="diagnostic-left">' +
+                '<i class="fas fa-bolt" aria-hidden="true"></i>' +
+                '<div><strong>Policy-Scoped Result Cache Hit (DWH-011 / AC-09):</strong> Served in ' + esc(formatDuration(exec.durationMs)) + ' with <strong>0.0000 credits</strong>. Cache keys remain strictly isolated by #100 RBAC masking policy scope.</div>' +
+              '</div>' +
+              '<span class="tag tag-success">Zero Compute Burn</span>' +
+            '</div>'
+          );
+        }
+        if (exec.status === 'ABORTED_SCAN_CAP') {
+          banners.push(
+            '<div class="diagnostic-banner danger">' +
+              '<div class="diagnostic-left">' +
+                '<i class="fas fa-shield-halved" aria-hidden="true"></i>' +
+                '<div><strong>Byte-Scan Guardrail Blocked Pre-Execution (DWH-020 / AC-07):</strong> Estimated scan (' + esc(formatBytes(exec.bytesScanned)) + ') breached ' + esc(cluster.code) + ' per-query scan limit (' + esc(formatBytes(cluster.maxBytesScannedPerQuery)) + '), saving runaway compute spend (0.0000 cr billed).</div>' +
+              '</div>' +
+              '<a class="btn sm" href="#/compute-clusters">Inspect Cluster Caps</a>' +
+            '</div>'
+          );
+        }
+        if (exec.status === 'BLOCKED_QUOTA') {
+          banners.push(
+            '<div class="diagnostic-banner danger">' +
+              '<div class="diagnostic-left">' +
+                '<i class="fas fa-lock" aria-hidden="true"></i>' +
+                '<div><strong>Resource Monitor Quota Exhausted (DWH-019 / AC-08):</strong> Bound cluster <span class="mono">' + esc(cluster.code) + '</span> is <span class="mono">SUSPENDED_BY_QUOTA</span>. Raise the monitor credit quota or switch clusters in SQL Studio.</div>' +
+              '</div>' +
+              '<a class="btn sm" href="#/resource-monitors">Open Resource Monitors</a>' +
+            '</div>'
+          );
+        }
+        if (exec.status === 'FAILED') {
+          banners.push(
+            '<div class="diagnostic-banner danger">' +
+              '<div class="diagnostic-left">' +
+                '<i class="fas fa-ban" aria-hidden="true"></i>' +
+                '<div><strong>403 Read-Only Canonical Mirror Rejection (DWH-003 / AC-06):</strong> DML/DDL write operations against <span class="mono">SUITE_SHORTCUT</span> mirror tables are blocked by warehouse governance.</div>' +
+              '</div>' +
+              '<a class="btn sm" href="#/catalog-explorer">Explore Editable Schemas</a>' +
+            '</div>'
+          );
+        }
+        if (isLive) {
+          banners.push(
+            '<div class="diagnostic-banner info">' +
+              '<div class="diagnostic-left">' +
+                '<span class="pulse-dot" aria-hidden="true"></span>' +
+                '<div><strong>Active Statement in Live Queue (DWH-024):</strong> Telemetry refreshes every second while statement executes on <span class="mono">' + esc(cluster.code) + '</span>.</div>' +
+              '</div>' +
+              '<div style="display:flex;gap:8px;align-items:center;">' +
+                '<button type="button" class="btn sm" id="btnToggleBannerTick"><i class="fas fa-wave-square" aria-hidden="true"></i><span>' + (state.liveTickPaused ? 'Resume Tick' : 'Live 1s') + '</span></button>' +
+                '<button type="button" class="btn danger sm" id="btnBannerCancel" style="color: #ffffff !important;"><i class="fas fa-stop-circle" aria-hidden="true"></i><span>Cancel Query</span></button>' +
+              '</div>' +
+            '</div>'
+          );
+        }
+
+        const host = document.getElementById('diagnosticBannerHost');
+        host.innerHTML = banners.join('');
+      }
+
+      function renderFlamegraphAndDag() {
+        const exec = getActiveExecution();
+        const ops = getOperators(exec);
+        const strip = document.getElementById('flamegraphStrip');
+        const canvas = document.getElementById('operatorDagCanvas');
+        const totalMeta = document.getElementById('flamegraphTotalMeta');
+
+        if (!exec || ops.length === 0) {
+          totalMeta.textContent = '0 operators';
+          strip.innerHTML = '<div style="margin:auto;font-size:12px;color:var(--muted);">No operator plan stages captured</div>';
+          canvas.innerHTML = '<div class="empty-state visible"><i class="fas fa-diagram-project"></i><div>No operator DAG nodes available for this execution.</div></div>';
+          return;
+        }
+
+        const totalMs = ops.reduce(function (acc, o) { return acc + Number(o.durationMs || 0); }, 0);
+        const totalRows = ops.reduce(function (acc, o) { return acc + Math.max(1, Number(o.rowsOut || 0)); }, 0);
+        totalMeta.textContent = ops.length + ' operators · ' + formatDuration(totalMs || exec.durationMs);
+
+        strip.innerHTML = ops.map(function (op, idx) {
+          const share = state.metricMode === 'rows'
+            ? Math.max(8, (Math.max(1, Number(op.rowsOut || 0)) / Math.max(1, totalRows)) * 100)
+            : Math.max(6, Number(op.pctTime || 0));
+          const tone = getOperatorToneClass(op, exec);
+          const selCls = op.id === state.selectedOperatorId ? ' selected' : '';
+          const metricText = state.metricMode === 'rows'
+            ? formatRows(op.rowsOut || 0)
+            : Number(op.pctTime || 0).toFixed(1) + '%';
+          return '<button type="button" class="flame-seg ' + tone + selCls + '" data-select-op="' + esc(op.id) + '" style="flex:' + share.toFixed(2) + ' 1 0;" title="Step ' + (idx + 1) + ': ' + esc(op.name) + ' (' + esc(metricText) + ')">' +
+            '<span class="flame-seg-label">' + esc(op.name) + ' · ' + esc(metricText) + '</span>' +
+          '</button>';
+        }).join('');
+
+        canvas.innerHTML = ops.map(function (op, idx) {
+          const prevOp = idx > 0 ? ops[idx - 1] : null;
+          const isSelected = op.id === state.selectedOperatorId;
+          const isDanger = exec.status === 'ABORTED_SCAN_CAP' || exec.status === 'BLOCKED_QUOTA' || exec.status === 'FAILED';
+          const stateCls = isDanger ? 'has-danger' : (op.warning ? 'has-warning' : 'is-healthy');
+          const pct = Number(op.pctTime || 0);
+          const fillCls = isDanger ? ' danger' : (op.warning ? ' warn' : '');
+          const matchedTbl = op.table ? resolveTableFromName(op.table) : null;
+
+          let connectorHtml = '';
+          if (idx > 0 && prevOp) {
+            connectorHtml = '<div class="dag-connector" aria-hidden="true">' +
+              '<div class="dag-connector-line"></div>' +
+              '<span class="dag-flow-pill tabular"><i class="fas fa-arrow-down" style="font-size:10px;color:var(--primary);"></i>' + esc(formatRows(prevOp.rowsOut || 0)) + ' rows transferred</span>' +
+              '<div class="dag-connector-line"></div>' +
+            '</div>';
+          }
+
+          const targetLine = op.table
+            ? ('Target: ' + op.table)
+            : (op.detail ? op.detail : 'Pipeline execution stage');
+
+          const warnStrip = op.warning
+            ? '<div class="dag-warning-strip' + (isDanger ? ' danger' : '') + '"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i><span>' + esc(op.warning) + '</span></div>'
+            : '';
+
+          const tblBadge = matchedTbl
+            ? '<span class="tag tag-primary"><i class="fas fa-table" aria-hidden="true"></i>' + esc(matchedTbl.tableFormat) + '</span>'
+            : '';
+
+          return connectorHtml +
+            '<button type="button" class="dag-node ' + stateCls + (isSelected ? ' selected' : '') + '" data-select-op="' + esc(op.id) + '">' +
+              '<div class="dag-node-top">' +
+                '<div class="dag-node-title-row">' +
+                  '<span class="dag-step-badge tabular">' + (idx + 1) + '</span>' +
+                  '<i class="fas ' + getOperatorIcon(op.name) + '" style="color:var(--primary);" aria-hidden="true"></i>' +
+                  '<span class="dag-op-name">' + esc(op.name) + '</span>' +
+                  tblBadge +
+                '</div>' +
+                '<div class="dag-node-metrics tabular">' +
+                  '<span>Duration: <strong>' + esc(formatDuration(op.durationMs)) + '</strong></span>' +
+                  '<span>Share: <strong>' + pct.toFixed(1) + '%</strong></span>' +
+                  '<span>Rows Out: <strong>' + esc(formatRows(op.rowsOut || 0)) + '</strong></span>' +
+                '</div>' +
+              '</div>' +
+              '<div class="dag-op-target mono">' + esc(targetLine) + '</div>' +
+              '<div class="dag-share-track"><div class="dag-share-fill' + fillCls + '" style="width:' + Math.max(3, Math.min(100, pct)) + '%;"></div></div>' +
+              warnStrip +
+            '</button>';
+        }).join('');
+      }
+
+      function renderActiveFilterTagsBar() {
+        const bar = document.getElementById('activeFilterTagsBar');
+        if (!bar) return;
+        const chips = [];
+        if (state.opSearch.trim()) {
+          chips.push('<span class="filter-chip">Search: &quot;' + esc(state.opSearch.trim()) + '&quot; <button type="button" data-remove-filter="search" aria-label="Remove search filter">&#10005;</button></span>');
+        }
+        if (state.opFilter !== 'ALL') {
+          chips.push('<span class="filter-chip">Health: &quot;Bottlenecks &amp; Warnings&quot; <button type="button" data-remove-filter="opFilter" aria-label="Remove health filter">&#10005;</button></span>');
+        }
+        if (chips.length > 0) {
+          bar.innerHTML = '<span class="active-label">Active:</span>' + chips.join('') +
+            '<button type="button" class="clear-all-btn" id="btnClearAllFilters"><i class="fas fa-times-circle" aria-hidden="true"></i><span>Clear all</span></button>';
+          bar.classList.add('visible');
+        } else {
+          bar.innerHTML = '';
+          bar.classList.remove('visible');
+        }
+      }
+
+      function renderOperatorTable() {
+        const exec = getActiveExecution();
+        const ops = getOperators(exec);
+        const warnCount = ops.filter(function (o) { return Boolean(o.warning); }).length;
+
+        document.getElementById('cntOpAll').textContent = String(ops.length);
+        document.getElementById('cntOpWarn').textContent = String(warnCount);
+        document.getElementById('operatorCountBadge').textContent = ops.length + ' Operators';
+
+        document.querySelectorAll('[data-op-filter]').forEach(function (btn) {
+          btn.classList.toggle('active', btn.getAttribute('data-op-filter') === state.opFilter);
+        });
+
+        renderActiveFilterTagsBar();
+
+        const term = state.opSearch.trim().toLowerCase();
+        const filtered = ops.filter(function (op) {
+          if (state.opFilter === 'WARNINGS' && !op.warning) return false;
+          if (!term) return true;
+          const hay = [op.id, op.name, op.table, op.detail, op.warning].filter(Boolean).join(' ').toLowerCase();
+          return hay.indexOf(term) !== -1;
+        });
+
+        const tbody = document.getElementById('operatorTableBody');
+        const wrap = document.getElementById('operatorTableWrap');
+        const empty = document.getElementById('operatorEmptyState');
+
+        if (filtered.length === 0) {
+          tbody.innerHTML = '';
+          wrap.style.display = 'none';
+          empty.classList.add('visible');
+          return;
+        }
+
+        wrap.style.display = 'block';
+        empty.classList.remove('visible');
+
+        tbody.innerHTML = filtered.map(function (op) {
+          const origIdx = ops.indexOf(op);
+          const isSel = op.id === state.selectedOperatorId;
+          const targetTxt = op.table || op.detail || '—';
+          const signalHtml = op.warning
+            ? '<span class="tag tag-warning"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i>' + esc(op.warning) + '</span>'
+            : '<span class="tag tag-success"><i class="fas fa-check" aria-hidden="true"></i>Optimal</span>';
+
+          return '<tr class="' + (isSel ? 'selected-row' : '') + '" data-select-op="' + esc(op.id) + '">' +
+            '<td><button type="button" class="primary-id-link" data-select-op="' + esc(op.id) + '"><span class="mono tabular">#' + (origIdx + 1) + '</span><span>' + esc(op.name) + '</span></button></td>' +
+            '<td class="mono" style="font-size:12px;">' + esc(targetTxt) + '</td>' +
+            '<td class="tabular"><strong>' + esc(formatDuration(op.durationMs)) + '</strong> <span style="color:var(--muted);">(' + Number(op.pctTime || 0).toFixed(1) + '%)</span></td>' +
+            '<td class="tabular">' + esc(formatRows(op.rowsOut || 0)) + ' rows</td>' +
+            '<td>' + signalHtml + '</td>' +
+          '</tr>';
+        }).join('');
+      }
+
+      function renderInspectorPanel() {
+        const exec = getActiveExecution();
+        const ops = getOperators(exec);
+        const op = ops.find(function (o) { return o.id === state.selectedOperatorId; }) || ops[0] || null;
+        const host = document.getElementById('inspectorBodyHost');
+
+        if (!exec || !op) {
+          document.getElementById('inspectorOpTitle').textContent = 'Selected Operator';
+          document.getElementById('inspectorOpSub').textContent = 'No operator telemetry captured';
+          document.getElementById('inspectorStepTag').textContent = '—';
+          host.innerHTML = '<div style="font-size:12.5px;color:var(--muted);">Select an execution with operator stages to inspect details.</div>';
+          return;
+        }
+
+        const idx = ops.indexOf(op);
+        const prevOp = idx > 0 ? ops[idx - 1] : null;
+        const selectivityPct = prevOp && Number(prevOp.rowsOut) > 0
+          ? ((Number(op.rowsOut || 0) / Number(prevOp.rowsOut)) * 100).toFixed(1) + '% retained'
+          : 'Entry stage';
+
+        document.getElementById('inspectorOpTitle').textContent = 'Step ' + (idx + 1) + ' · ' + op.name;
+        document.getElementById('inspectorOpSub').textContent = op.table ? ('Target: ' + op.table) : (op.detail || 'Operator execution telemetry');
+        document.getElementById('inspectorStepTag').textContent = op.id || ('op-' + (idx + 1));
+
+        const matchedTable = op.table ? resolveTableFromName(op.table) : null;
+        const tableActionHtml = matchedTable
+          ? '<a class="btn xs" href="#/table-detail/' + encodeURIComponent(matchedTable.id) + '"><i class="fas fa-table" aria-hidden="true"></i><span>Inspect Table Schema</span></a>'
+          : '';
+
+        const warningHtml = op.warning
+          ? '<div class="callout-warn"><i class="fas fa-triangle-exclamation" style="margin-top:2px;" aria-hidden="true"></i><span>' + esc(op.warning) + '</span></div>'
+          : '<div class="callout-note"><i class="fas fa-circle-check" style="margin-top:2px;" aria-hidden="true"></i><span>Operator executed cleanly with zero disk spill or cardinality skew warnings.</span></div>';
+
+        const isJoinSpill = String(op.name || '').toLowerCase().indexOf('join') !== -1 && Number(exec.bytesSpilled || 0) > 0;
+
+        host.innerHTML =
+          '<div class="inspector-stat-grid">' +
+            '<div class="inspector-box"><span class="eyebrow">Duration</span><strong class="tabular">' + esc(formatDuration(op.durationMs)) + '</strong><span class="panel-sub tabular">' + Number(op.pctTime || 0).toFixed(1) + '% of plan time</span></div>' +
+            '<div class="inspector-box"><span class="eyebrow">Rows Emitted</span><strong class="tabular">' + esc(formatRows(op.rowsOut || 0)) + '</strong><span class="panel-sub tabular">' + esc(selectivityPct) + '</span></div>' +
+            '<div class="inspector-box"><span class="eyebrow">Disk Spill</span><strong class="tabular">' + esc(isJoinSpill ? formatBytes(exec.bytesSpilled) : '0 B') + '</strong><span class="panel-sub">' + (isJoinSpill ? 'Local SSD spill buffer' : 'In-memory execution') + '</span></div>' +
+            '<div class="inspector-box"><span class="eyebrow">Execution Mode</span><strong>' + (exec.status === 'CACHED_HIT' ? 'Result Cache' : 'Vectorized') + '</strong><span class="panel-sub">' + esc(exec.status) + '</span></div>' +
+          '</div>' +
+          warningHtml +
+          (tableActionHtml ? '<div style="display:flex;justify-content:flex-end;">' + tableActionHtml + '</div>' : '');
+      }
+
+      function renderRedactedSqlAndMetadata() {
+        const exec = getActiveExecution();
+        if (!exec) return;
+        const cluster = resolveCluster(exec);
+        const ws = resolveWorksheet(exec);
+
+        document.getElementById('redactedSqlCode').textContent = exec.sqlPreviewRedacted || '-- No redacted SQL captured';
+
+        const rows = [
+          { label: 'Compute Cluster', val: (cluster.code || 'DEFAULT') + ' (' + (cluster.sizeTier || 'XS') + ' · ' + (cluster.workloadType || 'SQL') + ')' },
+          { label: 'Worksheet Source', val: ws ? ((ws.recordCode || 'WS') + ' · ' + ws.title) : 'Ad-hoc / External Caller' },
+          { label: 'Caller Application', val: exec.callerAppKey || 'data-warehouse' },
+          { label: 'Executed By', val: exec.ownerName || exec.executedByUserId || 'Warehouse User' },
+          { label: 'SQL Fingerprint', val: exec.sqlFingerprint || '—', mono: true },
+          { label: 'Idempotency Key', val: exec.idempotencyKey || '—', mono: true },
+          { label: 'Started (UTC)', val: formatUtcTime(exec.startedAt), mono: true },
+          { label: 'Completed (UTC)', val: formatUtcTime(exec.completedAt), mono: true }
+        ];
+
+        document.getElementById('auditMetaKvList').innerHTML = rows.map(function (r) {
+          return '<div class="kv-row">' +
+            '<span class="kv-label">' + esc(r.label) + '</span>' +
+            '<span class="kv-val' + (r.mono ? ' mono tabular' : '') + '">' + esc(r.val) + '</span>' +
+          '</div>';
+        }).join('');
+      }
+
+      function buildAdvisorRewrite(exec) {
+        const plan = (exec && exec.planSummaryJson) || {};
+        const hints = Array.isArray(plan.optimizationHints) ? plan.optimizationHints : [];
+        const code = exec ? exec.recordCode : '';
+        if (code === 'QRY-99412' || Number(exec && exec.bytesSpilled) > 0) {
+          return {
+            badge: hints.length > 0 ? hints.length + ' Recommendations' : 'Optimization Ready',
+            badgeCls: 'tag-warning',
+            rewriteSql:
+              '-- 1. Align clustering key to join & filter keys (eliminates 1.20 GB HashJoin spill)\n' +
+              'ALTER TABLE PROD_WAREHOUSE.MARTS.fin_invoices\n' +
+              '  CLUSTER BY (account_id, invoice_date);\n\n' +
+              '-- 2. Add partition pruning predicate on invoice_month (>92% pruning)\n' +
+              'SELECT l.cohort_quarter, l.segment_tier, SUM(l.lifetime_net_usd)\n' +
+              'FROM PROD_WAREHOUSE.MARTS.customer_ltv l\n' +
+              'JOIN PROD_WAREHOUSE.MARTS.fin_invoices i ON l.customer_id = i.account_id\n' +
+              'WHERE l.cohort_quarter >= :min_cohort\n' +
+              '  AND i.invoice_month >= :start_month\n' +
+              'GROUP BY 1, 2\n' +
+              'ORDER BY 1 DESC;'
+          };
+        }
+        if (exec && exec.status === 'ABORTED_SCAN_CAP') {
+          return {
+            badge: 'Guardrail Rewrite',
+            badgeCls: 'tag-danger',
+            rewriteSql:
+              '-- Replace unbounded CROSS JOIN with partition-pruned keyed join (< 50 GB cap)\n' +
+              'SELECT c.session_id, c.event_type, i.device_region\n' +
+              'FROM PROD_LAKEHOUSE.RAW.clickstream_events c\n' +
+              'INNER JOIN PROD_LAKEHOUSE.RAW.iot_telemetry_iceberg i\n' +
+              '  ON c.event_date = i.ingested_date\n' +
+              'WHERE c.event_date = :target_date\n' +
+              '  AND i.ingested_date = :target_date;'
+          };
+        }
+        if (exec && exec.status === 'ABORTED_TIMEOUT') {
+          return {
+            badge: 'Timeout Mitigation',
+            badgeCls: 'tag-warning',
+            rewriteSql:
+              '-- Prune Iceberg partitions on event_date before wildcard LIKE evaluation\n' +
+              'SELECT session_id, COUNT(*) AS hits\n' +
+              'FROM PROD_LAKEHOUSE.RAW.clickstream_events\n' +
+              'WHERE event_date BETWEEN :from_date AND :to_date\n' +
+              '  AND page_path LIKE :path_pattern\n' +
+              'GROUP BY 1\n' +
+              'ORDER BY 2 DESC\n' +
+              'LIMIT 100;'
+          };
+        }
+        return {
+          badge: hints.length > 0 ? hints.length + ' Advisory' : 'Plan Optimal',
+          badgeCls: hints.length > 0 ? 'tag-info' : 'tag-success',
+          rewriteSql:
+            '-- Execution plan is well-pruned (' + Number(plan.pruningRatioPct || 0).toFixed(1) + '% pruning, 0 B disk spill).\n' +
+            (exec && exec.sqlPreviewRedacted ? exec.sqlPreviewRedacted : '-- No rewrite required.')
+        };
+      }
+
+      function renderOptimizationAdvisor() {
+        const exec = getActiveExecution();
+        if (!exec) return;
+        const plan = exec.planSummaryJson || {};
+        const hints = Array.isArray(plan.optimizationHints) ? plan.optimizationHints : [];
+        const advisor = buildAdvisorRewrite(exec);
+
+        const badgeEl = document.getElementById('advisorStatusBadge');
+        badgeEl.textContent = advisor.badge;
+        badgeEl.className = 'tag ' + advisor.badgeCls;
+
+        const hintsHost = document.getElementById('optimizationHintsList');
+        if (hints.length > 0) {
+          hintsHost.innerHTML = hints.map(function (h) {
+            return '<div class="hint-card"><i class="fas fa-lightbulb" aria-hidden="true"></i><span>' + esc(h) + '</span></div>';
+          }).join('');
+        } else {
+          hintsHost.innerHTML = '<div class="hint-card"><i class="fas fa-circle-check" style="color:var(--success);" aria-hidden="true"></i><span>No partition skew, Cartesian explosion, or disk spillage bottlenecks detected on this execution.</span></div>';
+        }
+
+        document.getElementById('optimizedRewriteCode').textContent = advisor.rewriteSql;
+      }
+
+      function renderReferencedTables() {
+        const exec = getActiveExecution();
+        const host = document.getElementById('referencedTablesHost');
+        if (!exec || !host) return;
+
+        const sqlLower = String(exec.sqlPreviewRedacted || '').toLowerCase();
+        const opTables = getOperators(exec).map(function (o) { return String(o.table || '').toLowerCase(); });
+
+        const matched = state.tables.filter(function (tbl) {
+          const tn = String(tbl.tableName || '').toLowerCase();
+          if (!tn) return false;
+          if (sqlLower.indexOf(tn) !== -1) return true;
+          return opTables.some(function (ot) { return ot.indexOf(tn) !== -1; });
+        });
+
+        if (matched.length === 0) {
+          host.innerHTML = '<div style="font-size:12.5px;color:var(--muted);">No managed warehouse tables resolved directly from this statement.</div>';
+          return;
+        }
+
+        host.innerHTML = matched.map(function (tbl) {
+          const catLabel = getCatalogLabelForTable(tbl);
+          const ck = Array.isArray(tbl.clusterKeys) && tbl.clusterKeys.length > 0
+            ? 'Cluster: ' + tbl.clusterKeys.join(', ')
+            : 'Unclustered';
+          const pk = Array.isArray(tbl.partitionKeys) && tbl.partitionKeys.length > 0
+            ? 'Part: ' + tbl.partitionKeys.join(', ')
+            : 'No partition key';
+          return '<a class="table-link-card" href="#/table-detail/' + encodeURIComponent(tbl.id) + '">' +
+            '<div style="min-width:0;">' +
+              '<div class="mono" style="font-weight:700;font-size:12.5px;color:var(--primary);">' + esc(catLabel + '.' + tbl.tableName) + '</div>' +
+              '<div style="font-size:11.5px;color:var(--muted);margin-top:2px;">' + esc(tbl.tableFormat) + ' · ' + esc(pk) + ' · ' + esc(ck) + '</div>' +
+            '</div>' +
+            '<i class="fas fa-arrow-up-right-from-square" style="color:var(--muted);font-size:12px;" aria-hidden="true"></i>' +
+          '</a>';
+        }).join('');
+      }
+
+      function renderAll() {
+        renderPreservedFiltersChip();
+        renderExecutionSwitcher();
+        renderHeroAndBanners();
+        renderFlamegraphAndDag();
+        renderOperatorTable();
+        renderInspectorPanel();
+        renderRedactedSqlAndMetadata();
+        renderOptimizationAdvisor();
+        renderReferencedTables();
+      }
+
+      function openInSqlStudio(sqlTextOverride) {
+        const exec = getActiveExecution();
+        if (!exec) {
+          navigateToRoute(['sql-worksheets']);
+          return;
+        }
+        const cluster = resolveCluster(exec);
+        try {
+          sessionStorage.setItem('dat_sql_studio_prefill', JSON.stringify({
+            worksheetId: exec.worksheetId || null,
+            clusterId: exec.computeClusterId || null,
+            clusterCode: cluster.code || null,
+            sqlText: sqlTextOverride || exec.sqlPreviewRedacted || ''
+          }));
+        } catch (_) {}
+        navigateToRoute(['sql-worksheets']);
+      }
+
+      function openCancelQueryModal() {
+        const exec = getActiveExecution();
+        if (!exec) return;
+        const cluster = resolveCluster(exec);
+        document.getElementById('rapiderConfirmMessage').textContent =
+          'Terminate ' + (exec.recordCode || 'query') + ' currently ' + exec.status + ' on cluster ' + cluster.code + '?';
+        document.getElementById('cancelReasonNote').value = '';
+        openDialog('rapiderConfirmModal');
+      }
+
+      async function executeCancelQuery() {
+        const exec = getActiveExecution();
+        if (!exec) return;
+        const btn = document.getElementById('rapiderConfirmOkBtn');
+        const originalHtml = btn.innerHTML;
+        const preset = document.getElementById('cancelReasonPreset').value;
+        const note = document.getElementById('cancelReasonNote').value.trim();
+        const reason = note ? (preset + ' — ' + note) : preset;
+        const nowIso = new Date().toISOString();
+
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i><span>Terminating…</span>';
+
+        const prevStatus = exec.status;
+        const prevCompleted = exec.completedAt;
+        const prevSummary = exec.operationalSummary;
+
+        try {
+          exec.status = 'CANCELED';
+          exec.completedAt = nowIso;
+          exec.operationalSummary = 'Canceled from Plan Profiler: ' + reason;
+          renderAll();
+
+          if (window.rapiderApi && typeof window.rapiderApi.updateById === 'function' && String(exec.id).indexOf('prv-') !== 0) {
+            await window.rapiderApi.updateById('DatQueryExecution', exec.id, {
+              status: 'CANCELED',
+              completedAt: nowIso,
+              operationalSummary: exec.operationalSummary
+            });
+            clearSwrCaches('DatQueryExecution');
+            if (typeof window.rapiderApi.broadcast === 'function') {
+              window.rapiderApi.broadcast('RECORD_UPDATED', { model: 'DatQueryExecution', id: exec.id });
+            }
+          }
+          closeDialog('rapiderConfirmModal');
+          notify('success', (exec.recordCode || 'Query') + ' terminated with audit reason.');
+        } catch (err) {
+          exec.status = prevStatus;
+          exec.completedAt = prevCompleted;
+          exec.operationalSummary = prevSummary;
+          renderAll();
+          notify('error', 'Could not cancel query: ' + (err && err.message ? err.message : 'Error'));
+        } finally {
+          btn.disabled = false;
+          btn.innerHTML = originalHtml;
+        }
+      }
+
+      function generateGroundedPlanAnalysis(promptText) {
+        const exec = getActiveExecution();
+        if (!exec) return 'No active execution profile loaded.';
+        const cluster = resolveCluster(exec);
+        const plan = exec.planSummaryJson || {};
+        const ops = getOperators(exec);
+        const topOp = ops.slice().sort(function (a, b) { return Number(b.pctTime || 0) - Number(a.pctTime || 0); })[0];
+        const hints = Array.isArray(plan.optimizationHints) ? plan.optimizationHints : [];
+        const pLower = String(promptText || '').toLowerCase();
+
+        if (pLower.indexOf('cluster') !== -1 || pLower.indexOf('finops') !== -1 || pLower.indexOf('sizing') !== -1) {
+          return 'FinOps & Compute Assessment (' + (exec.recordCode || 'QRY') + '):\n' +
+            '• Cluster: ' + cluster.code + ' (' + (cluster.sizeTier || 'XS') + ' · ' + (cluster.workloadType || 'SQL') + ')\n' +
+            '• Credits Consumed: ' + formatCredits(exec.creditsConsumed) + ' (' + formatUsd(exec.creditsConsumed) + ' @ $3.00/cr)\n' +
+            '• Result Cache Eligibility: ' + (exec.status === 'CACHED_HIT' ? 'Already served from policy-scoped cache (0 cr).' : 'Deterministic non-volatile queries repeat at 0 cr when underlying micro-partitions are unchanged.') + '\n' +
+            '• Recommendation: ' + (Number(exec.bytesSpilled || 0) > 0 ? 'Eliminate the ' + formatBytes(exec.bytesSpilled) + ' SSD spill via clustering before scaling cluster size tier up.' : 'Current cluster tier is appropriately sized for this statement.');
+        }
+
+        if (pLower.indexOf('rewrite') !== -1 || pLower.indexOf('ddl') !== -1) {
+          const adv = buildAdvisorRewrite(exec);
+          return 'Partitioning & SQL Rewrite Plan (' + (exec.recordCode || 'QRY') + '):\n' +
+            (hints.length > 0 ? hints.map(function (h) { return '• ' + h; }).join('\n') : '• No mandatory rewrite required.') +
+            '\n\nSuggested Rewrite:\n' + adv.rewriteSql;
+        }
+
+        return 'Execution Plan Bottleneck Summary (' + (exec.recordCode || 'QRY') + '):\n' +
+          '• Status: ' + exec.status + ' in ' + formatDuration(exec.durationMs) + ' on ' + cluster.code + '\n' +
+          '• Partition Pruning: ' + Number(plan.pruningRatioPct || 0).toFixed(1) + '% (' + Number(plan.partitionsScanned || 0) + ' / ' + Number(plan.partitionsTotal || 0) + ' partitions scanned, ' + formatBytes(exec.bytesScanned) + ')\n' +
+          '• Disk Spillage: ' + (Number(exec.bytesSpilled || 0) > 0 ? formatBytes(exec.bytesSpilled) + ' spilled to local SSD' : '0 B (100% in-memory)') + '\n' +
+          '• Dominant Operator: ' + (topOp ? (topOp.name + ' (' + Number(topOp.pctTime || 0).toFixed(1) + '% · ' + formatDuration(topOp.durationMs) + ')') : 'N/A') +
+          (topOp && topOp.warning ? '\n• Warning: ' + topOp.warning : '');
+      }
+
+      function bindEvents() {
+        // State-preserving back navigation to #/query-history (AC-13)
+        document.getElementById('btnGoBack').addEventListener('click', function () {
+          navigateToRoute(['query-history']);
+        });
+
+        // Switch profiled execution
+        document.getElementById('executionSwitcherSelect').addEventListener('change', function (ev) {
+          state.activeExecutionId = ev.target.value;
+          state.liveTickOffsetMs = 0;
+          const exec = getActiveExecution();
+          const ops = getOperators(exec);
+          const flagged = ops.find(function (o) { return Boolean(o.warning); }) || ops[0] || null;
+          state.selectedOperatorId = flagged ? flagged.id : null;
+          renderAll();
+        });
+
+        // Hero buttons
+        document.getElementById('btnOpenSqlStudio').addEventListener('click', function () {
+          openInSqlStudio(null);
+        });
+
+        document.getElementById('btnApplyRewriteInStudio').addEventListener('click', function () {
+          const exec = getActiveExecution();
+          const adv = buildAdvisorRewrite(exec);
+          openInSqlStudio(adv.rewriteSql);
+        });
+
+        document.getElementById('btnCancelActiveQuery').addEventListener('click', openCancelQueryModal);
+        document.getElementById('rapiderConfirmOkBtn').addEventListener('click', executeCancelQuery);
+
+        document.getElementById('btnExportPlanJson').addEventListener('click', function () {
+          const exec = getActiveExecution();
+          if (!exec) return;
+          const payload = JSON.stringify({
+            recordCode: exec.recordCode,
+            status: exec.status,
+            durationMs: exec.durationMs,
+            bytesScanned: exec.bytesScanned,
+            bytesSpilled: exec.bytesSpilled,
+            creditsConsumed: exec.creditsConsumed,
+            planSummaryJson: exec.planSummaryJson
+          }, null, 2);
+          try {
+            const blob = new Blob([payload], { type: 'application/json;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = (exec.recordCode || 'query-plan') + '-profile.json';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+          } catch (_) {}
+          notify('success', 'Exported execution plan JSON for ' + (exec.recordCode || 'query') + '.');
+        });
+
+        // Metric mode pills
+        document.querySelectorAll('[data-metric-mode]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            state.metricMode = btn.getAttribute('data-metric-mode') || 'time';
+            document.querySelectorAll('[data-metric-mode]').forEach(function (b) {
+              b.classList.toggle('active', b === btn);
+            });
+            renderFlamegraphAndDag();
+          });
+        });
+
+        // Operator health pills
+        document.querySelectorAll('[data-op-filter]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            state.opFilter = btn.getAttribute('data-op-filter') || 'ALL';
+            renderOperatorTable();
+          });
+        });
+
+        // Operator search
+        document.getElementById('operatorSearchInput').addEventListener('input', function (ev) {
+          state.opSearch = ev.target.value || '';
+          renderOperatorTable();
+        });
+
+        document.getElementById('btnResetOperatorFilters').addEventListener('click', function () {
+          state.opSearch = '';
+          state.opFilter = 'ALL';
+          document.getElementById('operatorSearchInput').value = '';
+          renderOperatorTable();
+        });
+
+        // Delegated clicks for operator selection, filter chips, banner actions, and close dialog buttons
+        document.addEventListener('click', function (ev) {
+          const target = ev.target && ev.target.closest ? ev.target : null;
+          if (!target) return;
+
+          const selectOpEl = target.closest('[data-select-op]');
+          if (selectOpEl) {
+            state.selectedOperatorId = selectOpEl.getAttribute('data-select-op');
+            renderFlamegraphAndDag();
+            renderOperatorTable();
+            renderInspectorPanel();
+            return;
+          }
+
+          const rmFilter = target.closest('[data-remove-filter]');
+          if (rmFilter) {
+            const key = rmFilter.getAttribute('data-remove-filter');
+            if (key === 'search') {
+              state.opSearch = '';
+              document.getElementById('operatorSearchInput').value = '';
+            } else if (key === 'opFilter') {
+              state.opFilter = 'ALL';
+            }
+            renderOperatorTable();
+            return;
+          }
+
+          if (target.closest('#btnClearAllFilters')) {
+            state.opSearch = '';
+            state.opFilter = 'ALL';
+            document.getElementById('operatorSearchInput').value = '';
+            renderOperatorTable();
+            return;
+          }
+
+          if (target.closest('[data-scroll-advisor]')) {
+            const advEl = document.getElementById('optimizationAdvisorPanel');
+            if (advEl) advEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            return;
+          }
+
+          if (target.closest('#btnToggleBannerTick')) {
+            state.liveTickPaused = !state.liveTickPaused;
+            renderHeroAndBanners();
+            return;
+          }
+
+          if (target.closest('#btnBannerCancel')) {
+            openCancelQueryModal();
+            return;
+          }
+
+          const closeDlg = target.closest('[data-close-dialog]');
+          if (closeDlg) {
+            closeDialog(closeDlg.getAttribute('data-close-dialog'));
+          }
+        });
+
+        // Copy buttons
+        document.getElementById('btnCopyRedactedSql').addEventListener('click', function () {
+          const exec = getActiveExecution();
+          copyText(exec ? (exec.sqlPreviewRedacted || '') : '', 'Redacted SQL');
+        });
+
+        document.getElementById('btnCopyOptimizedSql').addEventListener('click', function () {
+          const code = document.getElementById('optimizedRewriteCode').textContent || '';
+          copyText(code, 'Optimized SQL & Clustering DDL');
+        });
+
+        // Annotate triage note modal
+        document.getElementById('btnOpenAuditNote').addEventListener('click', function () {
+          const exec = getActiveExecution();
+          if (!exec) return;
+          document.getElementById('auditNoteQueryInput').value = exec.recordCode || 'QRY';
+          document.getElementById('auditNoteSummaryInput').value = exec.operationalSummary || '';
+          openDialog('auditNoteModal');
+        });
+
+        document.getElementById('auditNoteForm').addEventListener('submit', async function (ev) {
+          ev.preventDefault();
+          const exec = getActiveExecution();
+          if (!exec) return;
+          const btn = document.getElementById('auditNoteSaveBtn');
+          const origHtml = btn.innerHTML;
+          const nextSummary = document.getElementById('auditNoteSummaryInput').value.trim();
+          const prevSummary = exec.operationalSummary;
+
+          btn.disabled = true;
+          btn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i><span>Saving…</span>';
+          try {
+            exec.operationalSummary = nextSummary;
+            renderAll();
+            if (window.rapiderApi && typeof window.rapiderApi.updateById === 'function' && String(exec.id).indexOf('prv-') !== 0) {
+              await window.rapiderApi.updateById('DatQueryExecution', exec.id, { operationalSummary: nextSummary });
+              clearSwrCaches('DatQueryExecution');
+              if (typeof window.rapiderApi.broadcast === 'function') {
+                window.rapiderApi.broadcast('RECORD_UPDATED', { model: 'DatQueryExecution', id: exec.id });
+              }
+            }
+            closeDialog('auditNoteModal');
+            notify('success', 'Triage annotation saved.');
+          } catch (err) {
+            exec.operationalSummary = prevSummary;
+            renderAll();
+            notify('error', 'Failed to save annotation: ' + (err && err.message ? err.message : 'Error'));
+          } finally {
+            btn.disabled = false;
+            btn.innerHTML = origHtml;
+          }
+        });
+
+        // Ask Rapider Copilot modal
+        document.getElementById('btnAskRapider').addEventListener('click', function () {
+          const box = document.getElementById('askRapiderAnswer');
+          box.textContent = generateGroundedPlanAnalysis(document.getElementById('askRapiderInput').value);
+          box.classList.add('visible');
+          openDialog('askRapiderModal');
+        });
+
+        document.querySelectorAll('[data-ai-preset]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            const p = btn.getAttribute('data-ai-preset') || '';
+            document.getElementById('askRapiderInput').value = p;
+            const box = document.getElementById('askRapiderAnswer');
+            box.textContent = generateGroundedPlanAnalysis(p);
+            box.classList.add('visible');
+          });
+        });
+
+        document.getElementById('askRapiderRunBtn').addEventListener('click', function () {
+          const promptText = document.getElementById('askRapiderInput').value.trim();
+          const exec = getActiveExecution();
+          const box = document.getElementById('askRapiderAnswer');
+          box.textContent = generateGroundedPlanAnalysis(promptText);
+          box.classList.add('visible');
+          if (window.rapiderApi && typeof window.rapiderApi.broadcast === 'function') {
+            window.rapiderApi.broadcast('RAPIDER_AI_ASSISTANT_QUERY', {
+              appSlug: 'data-warehouse-and-analytics-platform',
+              route: 'query-profile-detail',
+              recordId: exec ? exec.id : null,
+              recordSummary: exec ? exec.title : null,
+              prompt: promptText
+            });
+          }
+        });
+
+        // Live 1s elapsed timer tick when active query is RUNNING/QUEUED
+        setInterval(function () {
+          const exec = getActiveExecution();
+          if (!exec || state.liveTickPaused) return;
+          if (exec.status === 'RUNNING' || exec.status === 'QUEUED') {
+            state.liveTickOffsetMs += 1000;
+            const kpiDur = document.getElementById('kpiDuration');
+            if (kpiDur) {
+              kpiDur.textContent = formatDuration(Number(exec.durationMs || 0) + state.liveTickOffsetMs);
+            }
+          }
+        }, 1000);
+      }
+
+      async function init() {
+        bindEvents();
+        await loadProfilerData();
+        renderAll();
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>

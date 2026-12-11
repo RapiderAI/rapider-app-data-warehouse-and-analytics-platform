@@ -1,0 +1,3867 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cluster, Monitor &amp; Share Drawer — Rapider Data Warehouse</title>
+  <script src="https://kit.fontawesome.com/5b23df26dc.js" crossorigin="anonymous"></script>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    :root {
+      --primary: #6854df;
+      --primary-hover: #5540cc;
+      --primary-soft: #f3f0ff;
+      --primary-soft-text: #53389e;
+      --hero-bg: #252840;
+      --hero-muted: rgba(255, 255, 255, 0.74);
+      --hero-border: rgba(255, 255, 255, 0.14);
+      --canvas: #f5f6fa;
+      --surface: #ffffff;
+      --subtle-surface: #f8f9fc;
+      --ink: #172137;
+      --muted: #6e798f;
+      --border: #e9ecf3;
+      --border-strong: #d7dce8;
+      --success: #16794f;
+      --success-bg: #e7f5ee;
+      --warning: #9a6312;
+      --warning-bg: #fff4e2;
+      --danger: #c83349;
+      --danger-text: #b4233b;
+      --danger-bg: #fdecee;
+      --info: #2563a6;
+      --info-bg: #eaf2fc;
+      --neutral: #52607a;
+      --neutral-bg: #f1f3f8;
+      --radius-card: 14px;
+      --radius-ctrl: 9px;
+      --radius-tag: 5px;
+    }
+
+    html.dark, .dark {
+      --canvas: #0f1320;
+      --surface: #171c2e;
+      --subtle-surface: #1e243a;
+      --ink: #eef2ff;
+      --muted: #9aa5bf;
+      --border: #27304b;
+      --border-strong: #364164;
+      --primary-soft: rgba(104, 84, 223, 0.18);
+      --primary-soft-text: #c9bdfc;
+      --success-bg: rgba(22, 121, 79, 0.22);
+      --success: #6ee7b7;
+      --warning-bg: rgba(154, 99, 18, 0.24);
+      --warning: #fcd34d;
+      --danger-bg: rgba(200, 51, 73, 0.22);
+      --danger-text: #fda4af;
+      --info-bg: rgba(37, 99, 166, 0.24);
+      --info: #93c5fd;
+      --neutral-bg: #232a42;
+      --neutral: #b7c2da;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100vh;
+      background: var(--canvas);
+      color: var(--ink);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: inherit; text-decoration: none; }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+
+    /* Shell & Collapsible Sidebar */
+    .shell {
+      display: grid;
+      grid-template-columns: 224px minmax(0, 1fr);
+      min-height: 100vh;
+      width: 100%;
+      transition: grid-template-columns 0.18s ease;
+    }
+
+    .shell.sidebar-collapsed {
+      grid-template-columns: 68px minmax(0, 1fr);
+    }
+
+    .sidebar {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 16px 12px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      overflow-x: hidden;
+      z-index: 30;
+      width: 100%;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 4px 4px 14px;
+      margin-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border: 0;
+      background: transparent;
+      padding: 4px;
+      border-radius: 9px;
+      cursor: pointer;
+      text-align: left;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .brand:hover { background: var(--subtle-surface); }
+
+    .suite-icon-container {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--primary-soft);
+      color: var(--primary-soft-text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      position: relative;
+      font-size: 14px;
+    }
+
+    .suite-expand-icon { display: none; font-size: 11px; }
+    .sidebar.sidebar-collapsed .brand:hover .suite-icon { display: none; }
+    .sidebar.sidebar-collapsed .brand:hover .suite-expand-icon { display: inline-block; }
+
+    .suite-title-wrap {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .suite-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      letter-spacing: -0.2px;
+    }
+
+    .suite-sub {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .sidebar-collapse-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      font-size: 11px;
+    }
+
+    .sidebar-collapse-btn:hover {
+      background: var(--subtle-surface);
+      color: var(--ink);
+    }
+
+    .sidebar.sidebar-collapsed .suite-title-wrap,
+    .sidebar.sidebar-collapsed .sidebar-collapse-btn,
+    .sidebar.sidebar-collapsed .nav-section-label,
+    .sidebar.sidebar-collapsed .nav-label,
+    .sidebar.sidebar-collapsed .sidebar-footer {
+      display: none;
+    }
+
+    .sidebar.sidebar-collapsed .brand-row {
+      justify-content: center;
+      padding-left: 0;
+      padding-right: 0;
+    }
+
+    .sidebar.sidebar-collapsed .brand {
+      justify-content: center;
+      flex: 0 0 auto;
+    }
+
+    .sidebar-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      flex: 1;
+    }
+
+    .nav-section {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .nav-section-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      padding: 4px 10px;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--neutral);
+      transition: background 0.12s ease, color 0.12s ease;
+      white-space: nowrap;
+    }
+
+    .nav-item i {
+      width: 16px;
+      text-align: center;
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+
+    .nav-item:hover {
+      background: var(--subtle-surface);
+      color: var(--ink);
+    }
+
+    .nav-item.active {
+      background: var(--primary-soft);
+      color: var(--primary-soft-text);
+      font-weight: 600;
+    }
+
+    .sidebar.sidebar-collapsed .nav-item {
+      justify-content: center;
+      padding: 10px;
+    }
+
+    .sidebar-footer {
+      margin-top: 16px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      font-size: 11.5px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .shade { display: none; }
+    .mobile-menu { display: none; }
+
+    /* Main Canvas & Page Container */
+    main {
+      min-width: 0;
+      width: 100%;
+      box-sizing: border-box;
+    }
+
+    .page {
+      width: 100%;
+      max-width: 1580px;
+      margin: 0 auto;
+      padding: 26px 28px 42px;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* Editorial Header */
+    .page-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .head-title-block {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .title-top-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    h1.page-title {
+      margin: 0;
+      font-size: 30px;
+      line-height: 1.15;
+      font-weight: 700;
+      letter-spacing: -0.9px;
+      color: var(--ink);
+    }
+
+    .subtitle {
+      margin: 2px 0 0;
+      font-size: 13.5px;
+      color: var(--muted);
+      max-width: 780px;
+    }
+
+    .head-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 8px 14px;
+      border-radius: var(--radius-ctrl);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.12s ease, border-color 0.12s ease, opacity 0.12s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--subtle-surface);
+      border-color: #c6cde0;
+    }
+
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn.sm { padding: 5px 10px; font-size: 12px; border-radius: 7px; }
+    .btn.xs { padding: 3px 8px; font-size: 11.5px; border-radius: 6px; }
+
+    .btn.quiet {
+      border-color: transparent;
+      background: transparent;
+      color: var(--muted);
+    }
+
+    .btn.quiet:hover:not(:disabled) {
+      background: var(--neutral-bg);
+      color: var(--ink);
+    }
+
+    .btn.icon-only { width: 32px; height: 32px; padding: 0; }
+
+    .btn.primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff !important;
+    }
+
+    .btn.primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+      border-color: var(--primary-hover);
+      color: #ffffff !important;
+    }
+
+    .btn.danger {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #ffffff !important;
+    }
+
+    .btn.danger:hover:not(:disabled) {
+      background: #af273c;
+      border-color: #af273c;
+      color: #ffffff !important;
+    }
+
+    /* Tags */
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: var(--radius-tag);
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+      line-height: 1.4;
+    }
+
+    .tag-primary { background: var(--primary-soft); color: var(--primary-soft-text); }
+    .tag-success { background: var(--success-bg); color: var(--success); }
+    .tag-warning { background: var(--warning-bg); color: var(--warning); }
+    .tag-danger  { background: var(--danger-bg);  color: var(--danger-text); }
+    .tag-info    { background: var(--info-bg);    color: var(--info); }
+    .tag-neutral { background: var(--neutral-bg); color: var(--neutral); }
+
+    /* Mode Switcher & Record Context Bar */
+    .mode-switcher-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-card);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .entity-tabs {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--subtle-surface);
+      border: 1px solid var(--border);
+      padding: 4px;
+      border-radius: 10px;
+      flex-wrap: wrap;
+    }
+
+    .entity-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 13px;
+      border-radius: 7px;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+
+    .entity-tab:hover {
+      color: var(--ink);
+      background: rgba(104, 84, 223, 0.06);
+    }
+
+    .entity-tab.active {
+      background: var(--surface);
+      color: var(--primary-soft-text);
+      border: 1px solid var(--border-strong);
+    }
+
+    .tab-count {
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--neutral-bg);
+      color: var(--neutral);
+    }
+
+    .entity-tab.active .tab-count {
+      background: var(--primary-soft);
+      color: var(--primary-soft-text);
+    }
+
+    .record-context-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+
+    .context-select {
+      min-width: 240px;
+      max-width: 340px;
+      padding: 7px 11px;
+      border-radius: var(--radius-ctrl);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    /* Split-Pane Guided Composer Layout (Archetype 5) */
+    .composer-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 365px;
+      gap: 20px;
+      align-items: start;
+      width: 100%;
+    }
+
+    .composer-main {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-card);
+      overflow: hidden;
+    }
+
+    .panel-head {
+      padding: 15px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .panel-title-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
+      letter-spacing: -0.2px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .panel-sub {
+      margin: 0;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .panel-body {
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Form Controls */
+    .form-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .form-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .field label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .field-req {
+      color: var(--danger-text);
+      font-weight: 700;
+      margin-left: 2px;
+    }
+
+    .ctrl-input,
+    .ctrl-select,
+    .ctrl-textarea {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: var(--radius-ctrl);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 13.5px;
+      transition: border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .ctrl-input:focus,
+    .ctrl-select:focus,
+    .ctrl-textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(104, 84, 223, 0.14);
+    }
+
+    .ctrl-input:disabled,
+    .ctrl-select:disabled {
+      background: var(--subtle-surface);
+      color: var(--muted);
+      cursor: not-allowed;
+    }
+
+    .field-hint {
+      font-size: 11.5px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .field-error {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--danger-text);
+      display: none;
+    }
+
+    .field-error.visible {
+      display: block;
+    }
+
+    .preset-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 2px;
+    }
+
+    .preset-pill {
+      padding: 3px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: var(--subtle-surface);
+      color: var(--neutral);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .preset-pill:hover {
+      border-color: var(--primary);
+      color: var(--primary-soft-text);
+    }
+
+    .preset-pill.active {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+      color: var(--primary-soft-text);
+    }
+
+    /* Interactive Selector Grids (Workload, T-Shirt Size, Suspend Policy) */
+    .choice-grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .choice-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .choice-grid-7 {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .choice-card {
+      border: 1px solid var(--border-strong);
+      background: var(--subtle-surface);
+      border-radius: 10px;
+      padding: 10px 11px;
+      cursor: pointer;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      transition: border-color 0.14s ease, background 0.14s ease;
+    }
+
+    .choice-card:hover {
+      border-color: var(--primary);
+    }
+
+    .choice-card.selected {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+    }
+
+    .choice-card-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .choice-card.selected .choice-card-title {
+      color: var(--primary-soft-text);
+    }
+
+    .choice-card-sub {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.3;
+    }
+
+    .size-pill-card {
+      border: 1px solid var(--border-strong);
+      background: var(--subtle-surface);
+      border-radius: 9px;
+      padding: 9px 6px;
+      cursor: pointer;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .size-pill-card:hover {
+      border-color: var(--primary);
+    }
+
+    .size-pill-card.selected {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+    }
+
+    .size-pill-tier {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .size-pill-card.selected .size-pill-tier {
+      color: var(--primary-soft-text);
+    }
+
+    .size-pill-cr {
+      font-size: 10.5px;
+      color: var(--muted);
+    }
+
+    /* Replica Slot Visualizer */
+    .replica-slots {
+      display: grid;
+      grid-template-columns: repeat(10, minmax(0, 1fr));
+      gap: 5px;
+      margin-top: 6px;
+    }
+
+    .replica-slot {
+      height: 10px;
+      border-radius: 3px;
+      background: var(--neutral-bg);
+      border: 1px solid var(--border);
+    }
+
+    .replica-slot.base {
+      background: var(--primary);
+      border-color: var(--primary);
+    }
+
+    .replica-slot.burst {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+    }
+
+    /* Toggle Switch Row */
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      background: var(--subtle-surface);
+      border-radius: 10px;
+    }
+
+    .toggle-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .toggle-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .toggle-desc {
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .switch-ctrl {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+    }
+
+    .switch-ctrl input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    /* Alert / Guardrail Callouts */
+    .callout {
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 12.5px;
+      line-height: 1.45;
+      flex-wrap: wrap;
+    }
+
+    .callout-left {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .callout-danger {
+      background: var(--danger-bg);
+      border: 1px solid rgba(200, 51, 73, 0.35);
+      color: var(--danger-text);
+    }
+
+    .callout-warning {
+      background: var(--warning-bg);
+      border: 1px solid rgba(154, 99, 18, 0.35);
+      color: var(--warning);
+    }
+
+    .callout-info {
+      background: var(--info-bg);
+      border: 1px solid rgba(37, 99, 166, 0.3);
+      color: var(--info);
+    }
+
+    .callout-success {
+      background: var(--success-bg);
+      border: 1px solid rgba(22, 121, 79, 0.3);
+      color: var(--success);
+    }
+
+    /* Shared Tables Multi-Select Checklist */
+    .table-picker-search {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: var(--radius-ctrl);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+    }
+
+    .table-picker-search i {
+      color: var(--muted);
+      font-size: 12.5px;
+      flex-shrink: 0;
+    }
+
+    .table-picker-search input {
+      border: 0;
+      background: transparent;
+      outline: none;
+      width: 100%;
+      font-size: 13px;
+    }
+
+    .table-checklist {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 310px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .table-check-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--subtle-surface);
+      cursor: pointer;
+      transition: border-color 0.12s ease, background 0.12s ease;
+    }
+
+    .table-check-item:hover {
+      border-color: var(--primary);
+    }
+
+    .table-check-item.checked {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+    }
+
+    .table-check-left {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .table-check-left input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      margin-top: 2px;
+      accent-color: var(--primary);
+      flex-shrink: 0;
+    }
+
+    .table-check-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+      word-break: break-word;
+    }
+
+    .table-check-meta {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 1px;
+    }
+
+    .table-check-badges {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      flex-shrink: 0;
+    }
+
+    /* Sticky Form Action Bar */
+    .drawer-action-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-card);
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      position: sticky;
+      bottom: 14px;
+      z-index: 15;
+    }
+
+    .action-bar-meta {
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .action-bar-buttons {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Right Sticky Guidance & Telemetry Rail */
+    .sticky-rail {
+      position: sticky;
+      top: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .hero-card {
+      background: var(--hero-bg);
+      color: #ffffff;
+      border-radius: var(--radius-card);
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      border: 1px solid var(--hero-border);
+    }
+
+    .hero-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .hero-eyebrow {
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--hero-muted);
+    }
+
+    .hero-badge {
+      padding: 2px 8px;
+      border-radius: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+    }
+
+    .hero-figure {
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.6px;
+      line-height: 1.15;
+    }
+
+    .hero-sub {
+      font-size: 12.5px;
+      color: var(--hero-muted);
+    }
+
+    .hero-meter-track {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero-meter-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: #8b7bff;
+      transition: width 0.2s ease;
+    }
+
+    .hero-meter-fill.warn { background: #fbbf24; }
+    .hero-meter-fill.danger { background: #fb7185; }
+
+    .hero-tick {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: rgba(255, 255, 255, 0.85);
+    }
+
+    .hero-kv-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--hero-border);
+    }
+
+    .hero-kv-label {
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--hero-muted);
+    }
+
+    .hero-kv-val {
+      font-size: 13px;
+      font-weight: 700;
+      color: #ffffff;
+      margin-top: 2px;
+    }
+
+    .checklist-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .check-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      font-size: 12.5px;
+      line-height: 1.4;
+      color: var(--ink);
+    }
+
+    .check-icon {
+      width: 18px;
+      height: 18px;
+      border-radius: 5px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10.5px;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .check-icon.pass { background: var(--success-bg); color: var(--success); }
+    .check-icon.warn { background: var(--warning-bg); color: var(--warning); }
+    .check-icon.fail { background: var(--danger-bg); color: var(--danger-text); }
+
+    .code-box {
+      background: var(--hero-bg);
+      color: #e2e8f0;
+      border-radius: 10px;
+      padding: 11px 13px;
+      font-size: 11.5px;
+      line-height: 1.5;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      margin: 0;
+    }
+
+    .deep-link-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      background: var(--subtle-surface);
+      border-radius: 9px;
+      font-size: 12.5px;
+    }
+
+    .primary-link {
+      color: var(--primary-soft-text);
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .primary-link:hover {
+      text-decoration: underline;
+    }
+
+    /* Custom Dialogs */
+    dialog.rapider-dialog {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 0;
+      background: var(--surface);
+      color: var(--ink);
+      max-width: 540px;
+      width: calc(100% - 32px);
+      box-shadow: 0 22px 50px rgba(15, 23, 42, 0.24);
+    }
+
+    dialog.rapider-dialog::backdrop {
+      background: rgba(15, 23, 42, 0.52);
+      backdrop-filter: blur(2px);
+    }
+
+    .dialog-head {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .dialog-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .dialog-body {
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .dialog-foot {
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+      background: var(--subtle-surface);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    .ai-textarea {
+      width: 100%;
+      min-height: 82px;
+      padding: 10px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border-strong);
+      resize: vertical;
+      background: var(--surface);
+    }
+
+    .ai-response-box {
+      border: 1px solid var(--border);
+      background: var(--subtle-surface);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 13px;
+      line-height: 1.55;
+      color: var(--ink);
+    }
+
+    .ai-response-box ul {
+      margin: 6px 0 0;
+      padding-left: 18px;
+    }
+
+    .pill-btn {
+      padding: 5px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .pill-btn:hover {
+      border-color: var(--primary);
+      color: var(--primary-soft-text);
+    }
+
+    /* Toast Stack */
+    .toast-stack {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 9999;
+      pointer-events: none;
+    }
+
+    .toast-item {
+      pointer-events: auto;
+      background: var(--hero-bg);
+      color: #ffffff;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.22);
+      max-width: 420px;
+    }
+
+    .toast-item.success { border-left: 4px solid #34d399; }
+    .toast-item.error   { border-left: 4px solid #f87171; }
+    .toast-item.info    { border-left: 4px solid #a78bfa; }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 1120px) {
+      .composer-grid {
+        grid-template-columns: 1fr;
+      }
+      .sticky-rail {
+        position: static;
+      }
+      .choice-grid-4 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .choice-grid-7 {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 768px) {
+      .shell, .shell.sidebar-collapsed {
+        grid-template-columns: 1fr !important;
+      }
+      .sidebar {
+        position: fixed;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 248px;
+        transform: translateX(-100%);
+        transition: transform 0.2s ease;
+        z-index: 60;
+      }
+      .sidebar.mobile-open {
+        transform: translateX(0);
+      }
+      .shade.visible {
+        display: block;
+        position: fixed;
+        inset: 0;
+        background: rgba(23, 33, 55, 0.45);
+        z-index: 50;
+      }
+      .mobile-menu {
+        display: inline-flex;
+      }
+      .page {
+        padding: 18px 16px 32px;
+      }
+      h1.page-title {
+        font-size: 24px;
+      }
+      .form-grid-2,
+      .form-grid-3,
+      .choice-grid-3,
+      .choice-grid-4 {
+        grid-template-columns: 1fr;
+      }
+      .choice-grid-7 {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+  </style>
+    <style data-stage1-host-fix>
+    html, body { margin: 0; width: 100%; min-height: 100vh; }
+    .shade, #sidebarOverlay, .sidebar-overlay { display: none !important; }
+    .frame { width: 100% !important; container-type: normal !important; }
+    .shell, .ext-shell, .ds-shell, .layout { width: 100% !important; }
+    [data-rapider-external-sidebar-parent="true"] { display: block !important; grid-template-columns: minmax(0, 1fr) !important; }
+    main, .ds-main, .main, .ext-main, [data-rapider-external-sidebar-main="true"] {
+      display: block !important; width: 100% !important; max-width: 100% !important; min-width: 0 !important; box-sizing: border-box !important;
+    }
+    main:has(> .topbar), main:has(> .page), main:has(> .ext-top), main:has(> .ext-page), .ds-main:has(> .topbar), .ds-main:has(> .page), .ext-main:has(> .ext-top), .ext-main:has(> .ext-page) { padding: 0 !important; margin: 0 !important; }
+    .topbar, .ext-top { width: 100% !important; box-sizing: border-box !important; }
+    .page, .ext-page, section.page, #content.page {
+      width: 100% !important; max-width: 1580px !important; margin-left: auto !important; margin-right: auto !important; box-sizing: border-box !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="shell" id="appShell" style="display:grid;grid-template-columns:224px minmax(0,1fr);min-height:100vh;width:100%">
+    <aside class="sidebar" id="suiteSidebar" aria-label="Data Warehouse Navigation">
+      <div class="brand-row">
+        <button type="button" class="brand" data-action="expand-sidebar" title="Rapider Data &amp; Analytics Suite">
+          <span class="suite-icon-container">
+            <i class="fas fa-database suite-icon" aria-hidden="true"></i>
+            <i class="fas fa-chevron-right suite-expand-icon" aria-hidden="true"></i>
+          </span>
+          <span class="suite-title-wrap">
+            <span class="suite-title">Data Warehouse</span>
+            <span class="suite-sub">DAT Suite</span>
+          </span>
+        </button>
+        <button type="button" class="sidebar-collapse-btn" title="Collapse sidebar" aria-label="Collapse sidebar">
+          <i class="fas fa-chevron-left" aria-hidden="true"></i>
+        </button>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-section">
+          <div class="nav-section-label">Storage &amp; SQL</div>
+          <a class="nav-item" href="#/warehouse-overview">
+            <i class="fas fa-gauge-high" aria-hidden="true"></i>
+            <span class="nav-label">Warehouse &amp; FinOps</span>
+          </a>
+          <a class="nav-item" href="#/catalog-explorer">
+            <i class="fas fa-layer-group" aria-hidden="true"></i>
+            <span class="nav-label">Databases &amp; Tables</span>
+          </a>
+          <a class="nav-item" href="#/sql-worksheets">
+            <i class="fas fa-code" aria-hidden="true"></i>
+            <span class="nav-label">SQL Worksheet Studio</span>
+          </a>
+        </div>
+
+        <div class="nav-section">
+          <div class="nav-section-label">Compute &amp; Performance</div>
+          <a class="nav-item" href="#/compute-clusters">
+            <i class="fas fa-server" aria-hidden="true"></i>
+            <span class="nav-label">Compute Clusters</span>
+          </a>
+          <a class="nav-item" href="#/query-history">
+            <i class="fas fa-clock-rotate-left" aria-hidden="true"></i>
+            <span class="nav-label">Query History &amp; Queue</span>
+          </a>
+          <a class="nav-item" href="#/dynamic-tables-clones">
+            <i class="fas fa-clone" aria-hidden="true"></i>
+            <span class="nav-label">Dynamic Tables &amp; Clones</span>
+          </a>
+        </div>
+
+        <div class="nav-section">
+          <div class="nav-section-label">FinOps &amp; Sharing</div>
+          <a class="nav-item" href="#/resource-monitors">
+            <i class="fas fa-shield-halved" aria-hidden="true"></i>
+            <span class="nav-label">Resource Monitors</span>
+          </a>
+          <a class="nav-item" href="#/data-shares">
+            <i class="fas fa-share-nodes" aria-hidden="true"></i>
+            <span class="nav-label">Secure Data Sharing</span>
+          </a>
+          <a class="nav-item" href="#/storage-lifecycle">
+            <i class="fas fa-box-archive" aria-hidden="true"></i>
+            <span class="nav-label">Time Travel &amp; Hygiene</span>
+          </a>
+        </div>
+      </nav>
+
+      <div class="sidebar-footer">
+        <span><i class="fas fa-circle" style="color:var(--success);font-size:8px;margin-right:5px;" aria-hidden="true"></i>US-East Lakehouse</span>
+        <span class="tabular">v2.4</span>
+      </div>
+    </aside>
+
+    <div class="shade" id="sidebarShade" data-action="close-menu"></div>
+
+    <main id="main-content" style="min-width:0;width:100%;box-sizing:border-box">
+      <div class="page" style="width:100%;box-sizing:border-box">
+
+        <!-- Editorial Header -->
+        <header class="page-head">
+          <div class="head-title-block">
+            <div class="title-top-row">
+              <button type="button" class="btn icon-only quiet mobile-menu" data-action="menu" aria-label="Open navigation">
+                <i class="fas fa-bars" aria-hidden="true"></i>
+              </button>
+              <span class="eyebrow">DAT SUITE · GUIDED GOVERNANCE &amp; PROVISIONING DRAWER</span>
+            </div>
+            <h1 class="page-title" id="drawerPageTitle">Cluster, Monitor &amp; Share Drawer</h1>
+            <p class="subtitle" id="drawerPageSubtitle">Guided creation and live editing studio for workload-isolated compute pools, Decimal128 FinOps resource monitors, and Steward-gated clean-room data shares.</p>
+          </div>
+          <div class="head-actions">
+            <button type="button" id="btnAskRapider" class="btn">
+              <i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i>
+              <span>Ask Rapider</span>
+            </button>
+            <a class="btn" id="btnReturnParent" href="#/compute-clusters">
+              <i class="fas fa-arrow-left" aria-hidden="true"></i>
+              <span id="btnReturnParentLabel">Compute Clusters</span>
+            </a>
+            <button type="button" id="btnHeaderCloseDrawer" class="btn">
+              <i class="fas fa-xmark" aria-hidden="true"></i>
+              <span>Close Drawer</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- 3-Entity Mode Switcher & Record Context Bar -->
+        <section class="mode-switcher-bar" aria-label="Entity Mode and Record Context">
+          <div class="entity-tabs" role="tablist" aria-label="Drawer Entity Type">
+            <button type="button" class="entity-tab active" data-entity="cluster" role="tab" aria-selected="true">
+              <i class="fas fa-server" aria-hidden="true"></i>
+              <span>Compute Cluster</span>
+              <span class="tab-count tabular" id="tabCountCluster">0</span>
+            </button>
+            <button type="button" class="entity-tab" data-entity="monitor" role="tab" aria-selected="false">
+              <i class="fas fa-shield-halved" aria-hidden="true"></i>
+              <span>Resource Monitor</span>
+              <span class="tab-count tabular" id="tabCountMonitor">0</span>
+            </button>
+            <button type="button" class="entity-tab" data-entity="share" role="tab" aria-selected="false">
+              <i class="fas fa-share-nodes" aria-hidden="true"></i>
+              <span>Data Share</span>
+              <span class="tab-count tabular" id="tabCountShare">0</span>
+            </button>
+          </div>
+
+          <div class="record-context-controls">
+            <span class="tag tag-primary" id="activeModeBadge">Create Mode</span>
+            <select id="recordContextSelect" class="context-select" aria-label="Load existing record to edit">
+              <option value="">+ Create New Record</option>
+            </select>
+            <button type="button" id="btnNewRecordMode" class="btn sm">
+              <i class="fas fa-plus" aria-hidden="true"></i>
+              <span>New</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Split-Pane Guided Composer (Archetype 5) -->
+        <div class="composer-grid">
+          <div class="composer-main">
+
+            <!-- =========================================================
+                 MODE 1: DatComputeCluster Form (DWH-008, DWH-009, DWH-010, DWH-012, DWH-020)
+                 ========================================================= -->
+            <form id="clusterForm" novalidate>
+              <!-- AC-08 Quota Lock Banner (Visible when editing SUSPENDED_BY_QUOTA cluster) -->
+              <div class="callout callout-danger" id="clusterQuotaLockBanner" style="display:none;margin-bottom:16px;">
+                <div class="callout-left">
+                  <i class="fas fa-lock" style="margin-top:2px;" aria-hidden="true"></i>
+                  <div>
+                    <strong>SUSPENDED_BY_QUOTA Lock Active (AC-08):</strong>
+                    <span id="clusterQuotaLockText">Bound monitor has exhausted its credit quota. Auto-resume remains blocked until monitor quota is raised.</span>
+                  </div>
+                </div>
+                <button type="button" class="btn sm" id="btnJumpBoundMonitor">
+                  <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i>
+                  <span>Raise Bound Monitor Quota</span>
+                </button>
+              </div>
+
+              <section class="panel" style="margin-bottom:16px;">
+                <div class="panel-head">
+                  <div class="panel-title-wrap">
+                    <h2 class="panel-title">
+                      <i class="fas fa-server" style="color:var(--primary);" aria-hidden="true"></i>
+                      <span>Identity &amp; Workload Isolation (DWH-008)</span>
+                    </h2>
+                    <p class="panel-sub">Isolate ELT batch pipelines, executive BI dashboards, ad-hoc SQL, and notebook ML workloads into dedicated pools.</p>
+                  </div>
+                  <span class="tag tag-neutral mono" id="clusterStateTag">SUSPENDED</span>
+                </div>
+                <div class="panel-body">
+                  <div class="form-grid-2">
+                    <div class="field">
+                      <label for="cluCode">Cluster Code <span class="field-req">*</span></label>
+                      <input id="cluCode" class="ctrl-input mono" type="text" placeholder="e.g., BI_MARKETING_M" maxlength="48" required>
+                      <span class="field-hint">Uppercase identifier used in SQL Studio &amp; query audit ledgers.</span>
+                      <span class="field-error" id="cluCodeErr">Cluster code is required (A–Z, 0–9, underscore).</span>
+                    </div>
+                    <div class="field">
+                      <label for="cluName">Display Name <span class="field-req">*</span></label>
+                      <input id="cluName" class="ctrl-input" type="text" placeholder="e.g., Marketing Analytics BI Pool" maxlength="90" required>
+                      <span class="field-hint">Descriptive label surfaced in Fleet Matrix and Cost Attribution.</span>
+                      <span class="field-error" id="cluNameErr">Display name is required.</span>
+                    </div>
+                  </div>
+
+                  <div class="field">
+                    <label>Workload Isolation Lane <span class="field-req">*</span></label>
+                    <div class="choice-grid-4" id="cluWorkloadGrid">
+                      <button type="button" class="choice-card selected" data-workload="BI_REPORTING">
+                        <span class="choice-card-title"><span>BI_REPORTING</span><i class="fas fa-chart-line" aria-hidden="true"></i></span>
+                        <span class="choice-card-sub">Executive #096 dashboards &amp; sub-second SLA</span>
+                      </button>
+                      <button type="button" class="choice-card" data-workload="ETL_INGEST">
+                        <span class="choice-card-title"><span>ETL_INGEST</span><i class="fas fa-arrows-spin" aria-hidden="true"></i></span>
+                        <span class="choice-card-sub">Batch #098 CDC merges &amp; Iceberg compaction</span>
+                      </button>
+                      <button type="button" class="choice-card" data-workload="ADHOC_ANALYST">
+                        <span class="choice-card-title"><span>ADHOC_ANALYST</span><i class="fas fa-terminal" aria-hidden="true"></i></span>
+                        <span class="choice-card-sub">Interactive SQL Studio exploration</span>
+                      </button>
+                      <button type="button" class="choice-card" data-workload="DATA_SCIENCE">
+                        <span class="choice-card-title"><span>DATA_SCIENCE</span><i class="fas fa-flask" aria-hidden="true"></i></span>
+                        <span class="choice-card-sub">Python/Spark Notebook pushdown (DWH-012)</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="field">
+                    <label>Compute Size Tier (`XS`–`4XL`) <span class="field-req">*</span></label>
+                    <div class="choice-grid-7" id="cluSizeGrid">
+                      <button type="button" class="size-pill-card" data-size="XS"><span class="size-pill-tier">XS</span><span class="size-pill-cr tabular">1 cr/hr</span></button>
+                      <button type="button" class="size-pill-card" data-size="S"><span class="size-pill-tier">S</span><span class="size-pill-cr tabular">2 cr/hr</span></button>
+                      <button type="button" class="size-pill-card selected" data-size="M"><span class="size-pill-tier">M</span><span class="size-pill-cr tabular">4 cr/hr</span></button>
+                      <button type="button" class="size-pill-card" data-size="L"><span class="size-pill-tier">L</span><span class="size-pill-cr tabular">8 cr/hr</span></button>
+                      <button type="button" class="size-pill-card" data-size="XL"><span class="size-pill-tier">XL</span><span class="size-pill-cr tabular">16 cr/hr</span></button>
+                      <button type="button" class="size-pill-card" data-size="2XL"><span class="size-pill-tier">2XL</span><span class="size-pill-cr tabular">32 cr/hr</span></button>
+                      <button type="button" class="size-pill-card" data-size="4XL"><span class="size-pill-tier">4XL</span><span class="size-pill-cr tabular">64 cr/hr</span></button>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <section class="panel" style="margin-bottom:16px;">
+                <div class="panel-head">
+                  <div class="panel-title-wrap">
+                    <h2 class="panel-title">
+                      <i class="fas fa-sliders" style="color:var(--primary);" aria-hidden="true"></i>
+                      <span>Multi-Cluster Scaling &amp; Auto-Suspend (DWH-009 · DWH-010)</span>
+                    </h2>
+                    <p class="panel-sub">Enforces invariant <span class="mono">1 &lt;= minClusters &lt;= maxClusters &lt;= 10</span> and instant <span class="mono">autoSuspendSeconds &gt;= 30</span>.</p>
+                  </div>
+                </div>
+                <div class="panel-body">
+                  <div class="form-grid-2">
+                    <div class="field">
+                      <label for="cluMinClusters">Min Replicas (`1..10`) <span class="field-req">*</span></label>
+                      <input id="cluMinClusters" class="ctrl-input tabular" type="number" min="1" max="10" value="1" required>
+                      <span class="field-hint">Always-warm replica baseline during active windows.</span>
+                    </div>
+                    <div class="field">
+                      <label for="cluMaxClusters">Max Replicas (`1..10`) <span class="field-req">*</span></label>
+                      <input id="cluMaxClusters" class="ctrl-input tabular" type="number" min="1" max="10" value="3" required>
+                      <span class="field-hint">Horizontal concurrency ceiling for queue spikes.</span>
+                    </div>
+                  </div>
+                  <div>
+                    <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);">
+                      <span>Elastic Concurrency Envelope (10 max slots)</span>
+                      <span class="tabular" id="cluReplicaSummary">1 base · up to 3 replicas</span>
+                    </div>
+                    <div class="replica-slots" id="cluReplicaSlots" aria-hidden="true"></div>
+                    <span class="field-error" id="cluReplicaErr">Must satisfy 1 &lt;= minClusters &lt;= maxClusters &lt;= 10.</span>
+                  </div>
+
+                  <div class="form-grid-2">
+                    <div class="field">
+                      <label for="cluAutoSuspend">Auto-Suspend Idle Seconds (`&gt;= 30s`) <span class="field-req">*</span></label>
+                      <input id="cluAutoSuspend" class="ctrl-input tabular" type="number" min="30" max="86400" value="120" required>
+                      <div class="preset-row">
+                        <button type="button" class="preset-pill" data-suspend="60">60s (SME Fast)</button>
+                        <button type="button" class="preset-pill active" data-suspend="120">120s</button>
+                        <button type="button" class="preset-pill" data-suspend="180">180s</button>
+                        <button type="button" class="preset-pill" data-suspend="300">300s</button>
+                      </div>
+                      <span class="field-error" id="cluSuspendErr">Auto-suspend must be at least 30 seconds.</span>
+                    </div>
+                    <div class="field">
+                      <label for="cluStateSelect">Operational State</label>
+                      <select id="cluStateSelect" class="ctrl-select">
+                        <option value="RUNNING">RUNNING</option>
+                        <option value="SUSPENDED">SUSPENDED</option>
+                        <option value="RESIZING">RESIZING</option>
+                        <option value="SUSPENDED_BY_QUOTA">SUSPENDED_BY_QUOTA</option>
+                      </select>
+                      <span class="field-hint">Quota-locked pools require monitor adjustment before resuming.</span>
+                    </div>
+                  </div>
+
+                  <div class="toggle-row">
+                    <div class="toggle-info">
+                      <span class="toggle-title">Instant Auto-Resume on Incoming SQL (DWH-009)</span>
+                      <span class="toggle-desc" id="cluAutoResumeDesc">Wakes suspended compute pool sub-second when a worksheet or BI tile executes.</span>
+                    </div>
+                    <label class="switch-ctrl" for="cluAutoResume">
+                      <input id="cluAutoResume" type="checkbox" checked>
+                      <span class="tag tag-success" id="cluAutoResumeBadge">Enabled</span>
+                    </label>
+                  </div>
+                </div>
+              </section>
+
+              <section class="panel">
+                <div class="panel-head">
+                  <div class="panel-title-wrap">
+                    <h2 class="panel-title">
+                      <i class="fas fa-shield-halved" style="color:var(--primary);" aria-hidden="true"></i>
+                      <span>FinOps Guardrails, Scan Caps &amp; Attribution (DWH-019 · DWH-020 · DWH-022)</span>
+                    </h2>
+                    <p class="panel-sub">Bind per-query byte-scan abort limits, timeout ceilings, FinOps resource monitor, and HR department chargeback.</p>
+                  </div>
+                </div>
+                <div class="panel-body">
+                  <div class="form-grid-2">
+                    <div class="field">
+                      <label for="cluTimeout">Statement Timeout (Seconds) <span class="field-req">*</span></label>
+                      <input id="cluTimeout" class="ctrl-input tabular" type="number" min="15" max="86400" value="300" required>
+                      <div class="preset-row">
+                        <button type="button" class="preset-pill" data-timeout="120">120s (BI)</button>
+                        <button type="button" class="preset-pill active" data-timeout="300">300s</button>
+                        <button type="button" class="preset-pill" data-timeout="1800">1800s (ELT)</button>
+                        <button type="button" class="preset-pill" data-timeout="3600">3600s</button>
+                      </div>
+                    </div>
+                    <div class="field">
+                      <label for="cluScanCapGb">Max Bytes Scanned / Query (GB) <span class="field-req">*</span></label>
+                      <input id="cluScanCapGb" class="ctrl-input tabular" type="number" min="1" max="51200" step="1" value="50" required>
+                      <div class="preset-row">
+                        <button type="button" class="preset-pill active" data-scangb="50">50 GB (Ad-Hoc)</button>
+                        <button type="button" class="preset-pill" data-scangb="200">200 GB (BI)</button>
+                        <button type="button" class="preset-pill" data-scangb="1024">1 TB</button>
+                        <button type="button" class="preset-pill" data-scangb="2048">2 TB (ELT)</button>
+                      </div>
+                      <span class="field-hint" id="cluScanBytesHint">Stored as 53,687,091,200 bytes (ABORTED_SCAN_CAP enforcement).</span>
+                    </div>
+                  </div>
+
+                  <div class="form-grid-2">
+                    <div class="field">
+                      <label for="cluMonitorId">Bound Resource Monitor (`DatResourceMonitor`)</label>
+                      <select id="cluMonitorId" class="ctrl-select"></select>
+                      <span class="field-hint">Credits burned on this pool roll up to the selected FinOps cap.</span>
+                    </div>
+                    <div class="field">
+                      <label for="cluDeptId">Cost Center Department (`HrDepartment`)</label>
+                      <select id="cluDeptId" class="ctrl-select"></select>
+                      <span class="field-hint">Attributes monthly Decimal128 compute showback to department &amp; budget.</span>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </form>
+
+            <!-- =========================================================
+                 MODE 2: DatResourceMonitor Form (DWH-019, DWH-022, SHARED-03, AC-08)
+                 ========================================================= -->
+            <form id="monitorForm" style="display:none;" novalidate>
+              <!-- AC-08 Unlock Bound Clusters Banner -->
+              <div class="callout callout-success" id="monUnlockBanner" style="display:none;margin-bottom:16px;">
+                <div class="callout-left">
+                  <i class="fas fa-unlock-keyhole" style="margin-top:2px;" aria-hidden="true"></i>
+                  <div>
+                    <strong>Quota Increase Unlocks Suspended Pools (AC-08):</strong>
+                    <span id="monUnlockText">Raising creditQuota above current usage allows unlocking bound SUSPENDED_BY_QUOTA compute pools.</span>
+                  </div>
+                </div>
+                <label class="switch-ctrl" for="monAutoUnlockClusters" style="font-size:12px;font-weight:700;">
+                  <input id="monAutoUnlockClusters" type="checkbox" checked>
+                  <span>Unlock bound clusters on save</span>
+                </label>
+              </div>
+
+              <section class="panel" style="margin-bottom:16px;">
+                <div class="panel-head">
+                  <div class="panel-title-wrap">
+                    <h2 class="panel-title">
+                      <i class="fas fa-gauge-high" style="color:var(--primary);" aria-hidden="true"></i>
+                      <span>Resource Monitor Scope &amp; Decimal128 Credit Budget (DWH-019)</span>
+                    </h2>
+                    <p class="panel-sub">Configure exact credit quotas, USD conversion rates, and FY2026 <span class="mono">FinBudget</span> alignment.</p>
+                  </div>
+                  <span class="tag tag-neutral mono" id="monStatusTag">HEALTHY</span>
+                </div>
+                <div class="panel-body">
+                  <div class="form-grid-2">
+                    <div class="field">
+                      <label for="monCode">Monitor Code <span class="field-req">*</span></label>
+                      <input id="monCode" class="ctrl-input mono" type="text" placeholder="e.g., MON-FIN-Q4" maxlength="40" required>
+                      <span class="field-error" id="monCodeErr">Monitor code is required.</span>
+                    </div>
+                    <div class="field">
+                      <label for="monName">Monitor Name <span class="field-req">*</span></label>
+                      <input id="monName" class="ctrl-input" type="text" placeholder="e.g., Executive BI Monthly Guardrail" maxlength="90" required>
+                      <span class="field-error" id="monNameErr">Monitor name is required.</span>
+                    </div>
+                  </div>
+
+                  <div class="form-grid-3">
+                    <div class="field">
+                      <label for="monScopeType">Scope Type</label>
+                      <select id="monScopeType" class="ctrl-select">
+                        <option value="COMPUTE_CLUSTER">COMPUTE_CLUSTER</option>
+                        <option value="WORKSPACE">WORKSPACE</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="monPeriodUnit">Reset Cadence</label>
+                      <select id="monPeriodUnit" class="ctrl-select">
+                        <option value="MONTHLY">MONTHLY</option>
+                        <option value="DAILY">DAILY</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="monBudgetId">Linked `FinBudget`</label>
+                      <select id="monBudgetId" class="ctrl-select"></select>
+                    </div>
+                  </div>
+
+                  <div class="form-grid-3">
+                    <div class="field">
+                      <label for="monQuota">Credit Quota (`Decimal128`) <span class="field-req">*</span></label>
+                      <input id="monQuota" class="ctrl-input tabular" type="number" min="1" step="0.01" value="1500.00" required>
+                      <span class="field-hint">Hard or soft credit ceiling per period.</span>
+                      <span class="field-error" id="monQuotaErr">Credit quota must be greater than 0.</span>
+                    </div>
+                    <div class="field">
+                      <label for="monUsed">Credits Used (`Decimal128`)</label>
+                      <input id="monUsed" class="ctrl-input tabular" type="number" min="0" step="0.01" value="0.00">
+                      <span class="field-hint">Current period consumption accrued.</span>
+                    </div>
+                    <div class="field">
+                      <label for="monPrice">Unit Price USD / Credit <span class="field-req">*</span></label>
+                      <input id="monPrice" class="ctrl-input tabular" type="number" min="0.1" step="0.01" value="3.00" required>
+                      <span class="field-hint">Exact Decimal128 FinOps rate ($/credit).</span>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <section class="panel">
+                <div class="panel-head">
+                  <div class="panel-title-wrap">
+                    <h2 class="panel-title">
+                      <i class="fas fa-bell" style="color:var(--primary);" aria-hidden="true"></i>
+                      <span>Graduated Thresholds, Home WorkItem &amp; Circuit-Breaker Action (SHARED-06)</span>
+                    </h2>
+                    <p class="panel-sub">Automated alerts at <span class="mono">notifyAtPct</span>, FinOps Home <span class="mono">WorkItem</span> creation at <span class="mono">escalateWorkItemAtPct</span>, and suspension at 100%.</p>
+                  </div>
+                </div>
+                <div class="panel-body">
+                  <div class="form-grid-2">
+                    <div class="field">
+                      <label for="monNotifyPct">Notify Threshold (%) <span class="field-req">*</span></label>
+                      <input id="monNotifyPct" class="ctrl-input tabular" type="number" min="1" max="98" value="75" required>
+                      <span class="field-hint">Dispatches FinOps channel alert when crossed.</span>
+                    </div>
+                    <div class="field">
+                      <label for="monEscalatePct">WorkItem Escalation Threshold (%) <span class="field-req">*</span></label>
+                      <input id="monEscalatePct" class="ctrl-input tabular" type="number" min="2" max="100" value="90" required>
+                      <span class="field-hint">Creates a Rapider Home WorkItem for FinOps Admin.</span>
+                      <span class="field-error" id="monPctErr">Escalate % must be greater than Notify % and &lt;= 100.</span>
+                    </div>
+                  </div>
+
+                  <div class="field">
+                    <label>Action at 100% Quota Exhaustion <span class="field-req">*</span></label>
+                    <div class="choice-grid-3" id="monActionGrid">
+                      <button type="button" class="choice-card" data-suspend-action="NONE">
+                        <span class="choice-card-title"><span>NONE (Notify Only)</span><i class="fas fa-envelope" aria-hidden="true"></i></span>
+                        <span class="choice-card-sub">Logs overage &amp; WorkItem without halting running queries</span>
+                      </button>
+                      <button type="button" class="choice-card selected" data-suspend-action="SUSPEND_AFTER_RUNNING">
+                        <span class="choice-card-title"><span>SUSPEND_AFTER_RUNNING</span><i class="fas fa-pause-circle" aria-hidden="true"></i></span>
+                        <span class="choice-card-sub">Finishes in-flight SQL then sets SUSPENDED_BY_QUOTA</span>
+                      </button>
+                      <button type="button" class="choice-card" data-suspend-action="HARD_SUSPEND_AT_100">
+                        <span class="choice-card-title"><span>HARD_SUSPEND_AT_100</span><i class="fas fa-octagon-exclamation" aria-hidden="true"></i></span>
+                        <span class="choice-card-sub">Immediately aborts &amp; locks pools at 100% burn</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </form>
+
+            <!-- =========================================================
+                 MODE 3: DatDataShare Form (DWH-023, DWH-027, AC-11)
+                 ========================================================= -->
+            <form id="shareForm" style="display:none;" novalidate>
+              <!-- AC-11 Clean-Room Policy Guardrail Banner -->
+              <div class="callout callout-danger" id="sharePiiGuardBanner" style="display:none;margin-bottom:16px;">
+                <div class="callout-left">
+                  <i class="fas fa-user-shield" style="margin-top:2px;" aria-hidden="true"></i>
+                  <div>
+                    <strong>AC-11 Clean-Room Policy Block:</strong>
+                    <span id="sharePiiGuardText">Selected outbound tables contain #100 PII-masked columns. Clean-room k-anonymity minimum group size must be &gt;= 25 before saving or submitting to Steward.</span>
+                  </div>
+                </div>
+                <button type="button" class="btn sm" id="btnFixCleanRoomK25">
+                  <i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i>
+                  <span>Set k = 25</span>
+                </button>
+              </div>
+
+              <section class="panel" style="margin-bottom:16px;">
+                <div class="panel-head">
+                  <div class="panel-title-wrap">
+                    <h2 class="panel-title">
+                      <i class="fas fa-share-nodes" style="color:var(--primary);" aria-hidden="true"></i>
+                      <span>Zero-Copy Data Share Listing &amp; Partner Org (DWH-023)</span>
+                    </h2>
+                    <p class="panel-sub">Publish revocable zero-copy Delta/Iceberg shares across partner workspaces without copying Parquet files.</p>
+                  </div>
+                  <span class="tag tag-neutral mono" id="shareStatusTag">DRAFT</span>
+                </div>
+                <div class="panel-body">
+                  <div class="form-grid-2">
+                    <div class="field">
+                      <label for="shrCode">Share Code <span class="field-req">*</span></label>
+                      <input id="shrCode" class="ctrl-input mono" type="text" placeholder="e.g., SHR-OUT-2026-07" maxlength="40" required>
+                      <span class="field-error" id="shrCodeErr">Share code is required.</span>
+                    </div>
+                    <div class="field">
+                      <label for="shrName">Listing Name <span class="field-req">*</span></label>
+                      <input id="shrName" class="ctrl-input" type="text" placeholder="e.g., Retail Media Cohort Clean Room" maxlength="90" required>
+                      <span class="field-error" id="shrNameErr">Listing name is required.</span>
+                    </div>
+                  </div>
+
+                  <div class="form-grid-3">
+                    <div class="field">
+                      <label for="shrDirection">Exchange Direction</label>
+                      <select id="shrDirection" class="ctrl-select">
+                        <option value="OUTBOUND">OUTBOUND (Publish)</option>
+                        <option value="INBOUND">INBOUND (Subscribe)</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="shrRecipient">Recipient / Provider Org <span class="field-req">*</span></label>
+                      <input id="shrRecipient" class="ctrl-input" type="text" placeholder="e.g., Apex Retail Media Network (Org #4412)" maxlength="120" required>
+                      <span class="field-error" id="shrRecipientErr">Partner organization is required.</span>
+                    </div>
+                    <div class="field">
+                      <label for="shrExpires">Expiration Date</label>
+                      <input id="shrExpires" class="ctrl-input tabular" type="date">
+                      <div class="preset-row">
+                        <button type="button" class="preset-pill" data-expdays="90">+90d</button>
+                        <button type="button" class="preset-pill" data-expdays="180">+180d</button>
+                        <button type="button" class="preset-pill" data-expdays="365">+1yr</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <section class="panel" style="margin-bottom:16px;">
+                <div class="panel-head">
+                  <div class="panel-title-wrap">
+                    <h2 class="panel-title">
+                      <i class="fas fa-table-list" style="color:var(--primary);" aria-hidden="true"></i>
+                      <span>Shared Warehouse Tables &amp; #100 PII Inspection</span>
+                    </h2>
+                    <p class="panel-sub">Select one or more governed <span class="mono">DatWarehouseTable</span> assets. Tables with #100 PII masks require clean-room aggregation.</p>
+                  </div>
+                  <span class="tag tag-info tabular" id="shrSelectedCountBadge">0 tables selected</span>
+                </div>
+                <div class="panel-body">
+                  <div class="table-picker-search">
+                    <i class="fas fa-search" aria-hidden="true"></i>
+                    <input type="search" id="shrTableFilterInput" placeholder="Filter warehouse tables by catalog, schema, table name, or format…" aria-label="Filter warehouse tables">
+                  </div>
+                  <div class="table-checklist" id="shrTableChecklist"></div>
+                  <span class="field-error" id="shrTablesErr">Select at least one warehouse table to share.</span>
+                </div>
+              </section>
+
+              <section class="panel">
+                <div class="panel-head">
+                  <div class="panel-title-wrap">
+                    <h2 class="panel-title">
+                      <i class="fas fa-lock" style="color:var(--primary);" aria-hidden="true"></i>
+                      <span>Clean-Room Aggregation &amp; Steward Gate (DWH-027 · AC-11)</span>
+                    </h2>
+                    <p class="panel-sub">Enforce <span class="mono">HAVING COUNT(*) &gt;= k</span> on outbound queries; publication requires Data Steward Home <span class="mono">WorkItem</span> approval.</p>
+                  </div>
+                </div>
+                <div class="panel-body">
+                  <div class="form-grid-2">
+                    <div class="field">
+                      <label for="shrCleanRoomK">Clean-Room Min Group Size (`k-anonymity`)</label>
+                      <input id="shrCleanRoomK" class="ctrl-input tabular" type="number" min="0" max="10000" value="25">
+                      <div class="preset-row">
+                        <button type="button" class="preset-pill" data-kval="0">0 (Unrestricted)</button>
+                        <button type="button" class="preset-pill active" data-kval="25">k &gt;= 25 (Standard Clean Room)</button>
+                        <button type="button" class="preset-pill" data-kval="50">k &gt;= 50</button>
+                        <button type="button" class="preset-pill" data-kval="100">k &gt;= 100</button>
+                      </div>
+                      <span class="field-hint">Outbound shares referencing #100 PII columns strictly require <span class="mono">k &gt;= 25</span>.</span>
+                    </div>
+                    <div class="field">
+                      <label>Steward Governance Invariant</label>
+                      <div class="callout callout-info" style="padding:10px 12px;">
+                        <div class="callout-left">
+                          <i class="fas fa-shield-check" style="margin-top:2px;" aria-hidden="true"></i>
+                          <span>Outbound shares cannot self-activate directly to <span class="mono">ACTIVE</span>. Submitting creates a Home <span class="mono">WorkItem</span> for Data Steward sign-off.</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </form>
+
+            <!-- Sticky Action Bar (Enforces finally reset + closePageDrawer()) -->
+            <div class="drawer-action-bar">
+              <div class="action-bar-meta">
+                <i class="fas fa-circle-info" aria-hidden="true"></i>
+                <span id="actionBarStatusText">Optimistic cache invalidation + closePageDrawer() enforced on save.</span>
+              </div>
+              <div class="action-bar-buttons" id="actionBarButtons">
+                <button type="button" id="btnCancelDrawer" class="btn">Cancel</button>
+                <button type="button" id="btnSaveDraftShare" class="btn" style="display:none;">
+                  <i class="fas fa-floppy-disk" aria-hidden="true"></i>
+                  <span>Save as Draft</span>
+                </button>
+                <button type="button" id="btnPrimarySave" class="btn primary" style="color: #ffffff !important;">
+                  <i class="fas fa-check" aria-hidden="true"></i>
+                  <span id="btnPrimarySaveLabel">Provision Compute Cluster</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Sticky Guidance & Telemetry Rail -->
+          <aside class="sticky-rail" aria-label="Live Policy Preview and Telemetry">
+            <article class="hero-card" id="liveHeroCard">
+              <div class="hero-top">
+                <span class="hero-eyebrow" id="heroEyebrow">ESTIMATED CLUSTER BURN ENVELOPE</span>
+                <span class="hero-badge tabular" id="heroBadge">M · 1–3x</span>
+              </div>
+              <div class="hero-figure tabular" id="heroFigure">4.00 – 12.00 cr/hr</div>
+              <div class="hero-sub tabular" id="heroSub">$12.00 – $36.00/hr @ $3.00/cr · Auto-suspend 120s</div>
+              <div class="hero-meter-track" id="heroMeterTrack" style="display:none;">
+                <div class="hero-meter-fill" id="heroMeterFill" style="width:0%;"></div>
+                <div class="hero-tick" id="heroTickNotify" style="left:75%;" title="Notify threshold"></div>
+                <div class="hero-tick" id="heroTickEscalate" style="left:90%;" title="Escalate WorkItem threshold"></div>
+              </div>
+              <div class="hero-kv-grid" id="heroKvGrid"></div>
+            </article>
+
+            <section class="panel">
+              <div class="panel-head">
+                <div class="panel-title-wrap">
+                  <h3 class="panel-title">
+                    <i class="fas fa-clipboard-check" style="color:var(--primary);" aria-hidden="true"></i>
+                    <span>Invariant Readiness Check</span>
+                  </h3>
+                </div>
+              </div>
+              <div class="panel-body">
+                <div class="checklist-list" id="invariantChecklist"></div>
+              </div>
+            </section>
+
+            <section class="panel" id="contextualRailPanel">
+              <div class="panel-head">
+                <div class="panel-title-wrap">
+                  <h3 class="panel-title" id="contextualRailTitle">
+                    <i class="fas fa-diagram-project" style="color:var(--primary);" aria-hidden="true"></i>
+                    <span>Bound Monitor &amp; Pushdown Bridge</span>
+                  </h3>
+                </div>
+              </div>
+              <div class="panel-body" id="contextualRailBody"></div>
+            </section>
+          </aside>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Custom Confirmation Modal (#rapiderConfirmOkBtn) -->
+  <dialog id="rapiderConfirmModal" class="rapider-dialog" aria-labelledby="rapiderConfirmTitle">
+    <div class="dialog-head">
+      <h3 class="dialog-title" id="rapiderConfirmTitle">Discard Unsaved Changes?</h3>
+      <button type="button" class="btn icon-only quiet" id="rapiderConfirmCloseBtn" aria-label="Close modal">
+        <i class="fas fa-times" aria-hidden="true"></i>
+      </button>
+    </div>
+    <div class="dialog-body">
+      <p id="rapiderConfirmMessage" style="margin:0;color:var(--neutral);"></p>
+    </div>
+    <div class="dialog-foot">
+      <button type="button" class="btn" id="rapiderConfirmCancelBtn">Keep Editing</button>
+      <button type="button" class="btn danger" id="rapiderConfirmOkBtn" style="color: #ffffff !important;">Discard &amp; Close</button>
+    </div>
+  </dialog>
+
+  <!-- Grounded Ask Rapider Modal -->
+  <dialog id="askRapiderModal" class="rapider-dialog" aria-labelledby="askRapiderTitle">
+    <div class="dialog-head">
+      <h3 class="dialog-title" id="askRapiderTitle">
+        <i class="fas fa-wand-magic-sparkles" style="color:var(--primary);margin-right:7px;" aria-hidden="true"></i>
+        Ask Rapider — Provisioning &amp; Governance Copilot
+      </h3>
+      <button type="button" class="btn icon-only quiet" id="askRapiderCloseBtn" aria-label="Close Copilot">
+        <i class="fas fa-times" aria-hidden="true"></i>
+      </button>
+    </div>
+    <div class="dialog-body">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" class="pill-btn" data-ai-preset="Recommend size tier, auto-suspend seconds, and byte-scan cap for a new BI reporting pool.">Size &amp; scan cap advice</button>
+        <button type="button" class="pill-btn" data-ai-preset="Explain why DS_ML_PUSHDOWN is SUSPENDED_BY_QUOTA and how raising MON-DS-CAP unlocks it.">Unlock quota-locked cluster</button>
+        <button type="button" class="pill-btn" data-ai-preset="Audit selected outbound data share tables for #100 PII columns and clean-room k-anonymity requirements.">Clean-room PII audit</button>
+      </div>
+      <textarea id="askRapiderInput" class="ai-textarea">Recommend size tier, auto-suspend seconds, and byte-scan cap for a new BI reporting pool.</textarea>
+      <div id="askRapiderAnswer" class="ai-response-box"></div>
+    </div>
+    <div class="dialog-foot">
+      <button type="button" class="btn" id="askRapiderDismissBtn">Close</button>
+      <button type="button" class="btn primary" id="askRapiderRunBtn" style="color: #ffffff !important;">
+        <i class="fas fa-paper-plane" aria-hidden="true"></i>
+        <span>Analyze Context</span>
+      </button>
+    </div>
+  </dialog>
+
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <script data-collapsible-sidebar>
+    (function () {
+      const STORAGE_KEY = 'rapider_sidebar_collapsed';
+      const shell = document.getElementById('appShell');
+      const sidebar = document.getElementById('suiteSidebar');
+      const shade = document.getElementById('sidebarShade');
+
+      function setCollapsed(collapsed) {
+        if (!sidebar || !shell) return;
+        sidebar.classList.toggle('sidebar-collapsed', Boolean(collapsed));
+        shell.classList.toggle('sidebar-collapsed', Boolean(collapsed));
+        try {
+          localStorage.setItem(STORAGE_KEY, collapsed ? 'true' : 'false');
+        } catch (_) {}
+      }
+
+      try {
+        if (localStorage.getItem(STORAGE_KEY) === 'true') {
+          setCollapsed(true);
+        }
+      } catch (_) {}
+
+      window.addEventListener('click', function (ev) {
+        const target = ev.target && ev.target.closest ? ev.target : null;
+        if (!target) return;
+
+        const collapseBtn = target.closest('.sidebar-collapse-btn');
+        if (collapseBtn) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          setCollapsed(true);
+          return;
+        }
+
+        const expandBtn = target.closest('[data-action="expand-sidebar"]');
+        if (expandBtn && sidebar && sidebar.classList.contains('sidebar-collapsed')) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          setCollapsed(false);
+          return;
+        }
+
+        const menuBtn = target.closest('[data-action="menu"]');
+        if (menuBtn && sidebar) {
+          ev.preventDefault();
+          sidebar.classList.add('mobile-open');
+          if (shade) shade.classList.add('visible');
+          return;
+        }
+
+        const closeMenuBtn = target.closest('[data-action="close-menu"]');
+        if (closeMenuBtn && sidebar) {
+          ev.preventDefault();
+          sidebar.classList.remove('mobile-open');
+          if (shade) shade.classList.remove('visible');
+        }
+      }, true);
+    })();
+  </script>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const TIER_CREDITS = { XS: 1, S: 2, M: 4, L: 8, XL: 16, '2XL': 32, '4XL': 64 };
+      const GB_BYTES = 1073741824;
+
+      const PREVIEW_DEPARTMENTS = [
+        { id: 'prv-dept-eng', code: 'ENG-DATA', name: 'Data Platform Engineering', costCenterCode: 'CC-4100' },
+        { id: 'prv-dept-rev', code: 'REV-BI', name: 'Revenue Analytics & BI', costCenterCode: 'CC-4210' },
+        { id: 'prv-dept-fin', code: 'FIN-OPS', name: 'Financial Planning & FinOps', costCenterCode: 'CC-3100' },
+        { id: 'prv-dept-ml',  code: 'ML-SCI', name: 'Applied Machine Learning', costCenterCode: 'CC-4450' },
+        { id: 'prv-dept-ptn', code: 'PTN-GRW', name: 'Partner Ecosystems & Growth', costCenterCode: 'CC-5200' }
+      ];
+
+      const PREVIEW_BUDGETS = [
+        { id: 'prv-bdg-master', scenarioId: 'SCN-FY26-BASE', entityId: 'ENT-NORTHSTAR-US', fiscalYear: 'FY2026', totalAmount: 180000, status: 'ACTIVE' },
+        { id: 'prv-bdg-etl',    scenarioId: 'SCN-FY26-BASE', entityId: 'ENT-NORTHSTAR-US', fiscalYear: 'FY2026', totalAmount: 72000, status: 'ACTIVE' },
+        { id: 'prv-bdg-bi',     scenarioId: 'SCN-FY26-BASE', entityId: 'ENT-NORTHSTAR-US', fiscalYear: 'FY2026', totalAmount: 54000, status: 'ACTIVE' },
+        { id: 'prv-bdg-ml',     scenarioId: 'SCN-FY26-BASE', entityId: 'ENT-NORTHSTAR-US', fiscalYear: 'FY2026', totalAmount: 42000, status: 'ACTIVE' }
+      ];
+
+      const PREVIEW_CATALOGS = [
+        { id: 'prv-cat-marts', databaseName: 'PROD_WAREHOUSE', schemaName: 'MARTS', environment: 'PROD', layerType: 'MARTS' },
+        { id: 'prv-cat-stg',   databaseName: 'PROD_WAREHOUSE', schemaName: 'STAGING', environment: 'PROD', layerType: 'STAGING' },
+        { id: 'prv-cat-raw',   databaseName: 'PROD_LAKEHOUSE', schemaName: 'RAW', environment: 'PROD', layerType: 'RAW' },
+        { id: 'prv-cat-int',   databaseName: 'PROD_WAREHOUSE', schemaName: 'INTERMEDIATE', environment: 'PROD', layerType: 'INTERMEDIATE' },
+        { id: 'prv-cat-mir',   databaseName: 'RAPIDER_CANONICAL', schemaName: 'SUITE_MIRROR', environment: 'PROD', layerType: 'SUITE_MIRROR' }
+      ];
+
+      const PREVIEW_TABLES = [
+        {
+          id: 'prv-tbl-fin-inv',
+          catalogId: 'prv-cat-marts',
+          tableName: 'fin_invoices',
+          tableFormat: 'NATIVE_COLUMNAR',
+          rowCount: 18450200,
+          compressedBytes: 5175435264,
+          columnsJson: [
+            { name: 'invoice_id', sqlType: 'UUID', nullable: false, maskingPolicyId: null },
+            { name: 'net_amount_usd', sqlType: 'DECIMAL(38,10)', nullable: false, maskingPolicyId: null },
+            { name: 'billing_contact_email', sqlType: 'VARCHAR(255)', nullable: true, maskingPolicyId: 'POL-PII-EMAIL-HASH' }
+          ]
+        },
+        {
+          id: 'prv-tbl-cust-ltv',
+          catalogId: 'prv-cat-marts',
+          tableName: 'customer_ltv',
+          tableFormat: 'DYNAMIC_TABLE',
+          rowCount: 2840120,
+          compressedBytes: 1202590842,
+          columnsJson: [
+            { name: 'customer_id', sqlType: 'UUID', nullable: false, maskingPolicyId: null },
+            { name: 'customer_email', sqlType: 'VARCHAR(255)', nullable: false, maskingPolicyId: 'POL-PII-EMAIL-HASH' },
+            { name: 'lifetime_net_usd', sqlType: 'DECIMAL(38,10)', nullable: false, maskingPolicyId: null }
+          ]
+        },
+        {
+          id: 'prv-tbl-rev-daily',
+          catalogId: 'prv-cat-marts',
+          tableName: 'revenue_daily_rollup',
+          tableFormat: 'DYNAMIC_TABLE',
+          rowCount: 412500,
+          compressedBytes: 155189248,
+          columnsJson: [
+            { name: 'revenue_date', sqlType: 'DATE', nullable: false, maskingPolicyId: null },
+            { name: 'recognized_usd', sqlType: 'DECIMAL(38,10)', nullable: false, maskingPolicyId: null }
+          ]
+        },
+        {
+          id: 'prv-tbl-clickstream',
+          catalogId: 'prv-cat-raw',
+          tableName: 'clickstream_events',
+          tableFormat: 'APACHE_ICEBERG',
+          rowCount: 482190000,
+          compressedBytes: 41231686041,
+          columnsJson: [
+            { name: 'event_id', sqlType: 'UUID', nullable: false, maskingPolicyId: null },
+            { name: 'user_ip_hash', sqlType: 'VARCHAR(128)', nullable: true, maskingPolicyId: 'POL-PII-IP-REDACT' }
+          ]
+        },
+        {
+          id: 'prv-tbl-iot',
+          catalogId: 'prv-cat-raw',
+          tableName: 'iot_telemetry_iceberg',
+          tableFormat: 'APACHE_ICEBERG',
+          rowCount: 196400000,
+          compressedBytes: 17394617548,
+          columnsJson: [
+            { name: 'packet_id', sqlType: 'UUID', nullable: false, maskingPolicyId: null }
+          ]
+        },
+        {
+          id: 'prv-tbl-stripe',
+          catalogId: 'prv-cat-stg',
+          tableName: 'stg_stripe_payments',
+          tableFormat: 'NATIVE_COLUMNAR',
+          rowCount: 9210800,
+          compressedBytes: 2308544921,
+          columnsJson: [
+            { name: 'charge_id', sqlType: 'VARCHAR(64)', nullable: false, maskingPolicyId: null },
+            { name: 'cardholder_email', sqlType: 'VARCHAR(255)', nullable: true, maskingPolicyId: 'POL-PII-EMAIL-HASH' }
+          ]
+        },
+        {
+          id: 'prv-tbl-crm',
+          catalogId: 'prv-cat-mir',
+          tableName: 'crm_opportunities',
+          tableFormat: 'SUITE_SHORTCUT',
+          rowCount: 384900,
+          compressedBytes: 0,
+          columnsJson: [
+            { name: 'opportunity_id', sqlType: 'UUID', nullable: false, maskingPolicyId: null },
+            { name: 'owner_email', sqlType: 'VARCHAR(255)', nullable: true, maskingPolicyId: 'POL-PII-EMAIL-HASH' }
+          ]
+        },
+        {
+          id: 'prv-tbl-hr',
+          catalogId: 'prv-cat-mir',
+          tableName: 'hr_employee_roster_mirror',
+          tableFormat: 'SUITE_SHORTCUT',
+          rowCount: 12480,
+          compressedBytes: 0,
+          columnsJson: [
+            { name: 'work_email', sqlType: 'VARCHAR(255)', nullable: false, maskingPolicyId: 'POL-PII-EMAIL-HASH' },
+            { name: 'annual_salary_usd', sqlType: 'DECIMAL(38,10)', nullable: false, maskingPolicyId: 'POL-HR-COMP-REDACT' }
+          ]
+        }
+      ];
+
+      const PREVIEW_MONITORS = [
+        {
+          id: 'prv-mon-ws',
+          recordCode: 'MON-WS-MASTER',
+          name: 'Workspace Monthly Master Cap',
+          scopeType: 'WORKSPACE',
+          periodUnit: 'MONTHLY',
+          creditQuota: 5000,
+          creditsUsed: 3412.5,
+          unitPriceUsd: 3,
+          notifyAtPct: 75,
+          escalateWorkItemAtPct: 90,
+          suspendAction: 'SUSPEND_AFTER_RUNNING',
+          linkedBudgetId: 'prv-bdg-master',
+          activeWorkItemId: null,
+          status: 'HEALTHY',
+          version: 3
+        },
+        {
+          id: 'prv-mon-etl',
+          recordCode: 'MON-ETL-PROD',
+          name: 'ETL Ingest Pipeline Monitor',
+          scopeType: 'COMPUTE_CLUSTER',
+          periodUnit: 'MONTHLY',
+          creditQuota: 2000,
+          creditsUsed: 1842,
+          unitPriceUsd: 3,
+          notifyAtPct: 75,
+          escalateWorkItemAtPct: 90,
+          suspendAction: 'SUSPEND_AFTER_RUNNING',
+          linkedBudgetId: 'prv-bdg-etl',
+          activeWorkItemId: 'WI-FINOPS-2026-092',
+          status: 'ESCALATED',
+          version: 5
+        },
+        {
+          id: 'prv-mon-bi',
+          recordCode: 'MON-BI-EXEC',
+          name: 'BI Executive Reporting Monitor',
+          scopeType: 'COMPUTE_CLUSTER',
+          periodUnit: 'MONTHLY',
+          creditQuota: 1500,
+          creditsUsed: 975.25,
+          unitPriceUsd: 3,
+          notifyAtPct: 75,
+          escalateWorkItemAtPct: 90,
+          suspendAction: 'NONE',
+          linkedBudgetId: 'prv-bdg-bi',
+          activeWorkItemId: null,
+          status: 'HEALTHY',
+          version: 2
+        },
+        {
+          id: 'prv-mon-adhoc',
+          recordCode: 'MON-ADHOC-DAY',
+          name: 'Ad-Hoc Analyst Daily Guardrail',
+          scopeType: 'COMPUTE_CLUSTER',
+          periodUnit: 'DAILY',
+          creditQuota: 40,
+          creditsUsed: 31.8,
+          unitPriceUsd: 3,
+          notifyAtPct: 75,
+          escalateWorkItemAtPct: 90,
+          suspendAction: 'HARD_SUSPEND_AT_100',
+          linkedBudgetId: 'prv-bdg-master',
+          activeWorkItemId: null,
+          status: 'WARNING',
+          version: 4
+        },
+        {
+          id: 'prv-mon-ds',
+          recordCode: 'MON-DS-CAP',
+          name: 'Data Science Pushdown Hard Cap',
+          scopeType: 'COMPUTE_CLUSTER',
+          periodUnit: 'MONTHLY',
+          creditQuota: 800,
+          creditsUsed: 800,
+          unitPriceUsd: 3,
+          notifyAtPct: 75,
+          escalateWorkItemAtPct: 90,
+          suspendAction: 'HARD_SUSPEND_AT_100',
+          linkedBudgetId: 'prv-bdg-ml',
+          activeWorkItemId: 'WI-FINOPS-2026-104',
+          status: 'EXHAUSTED',
+          version: 6
+        }
+      ];
+
+      const PREVIEW_CLUSTERS = [
+        {
+          id: 'prv-clu-default',
+          code: 'DEFAULT_ANALYTICS',
+          name: 'Default Serverless Analytics',
+          workloadType: 'ADHOC_ANALYST',
+          sizeTier: 'XS',
+          minClusters: 1,
+          maxClusters: 2,
+          autoSuspendSeconds: 60,
+          autoResume: true,
+          maxStatementTimeoutSeconds: 300,
+          maxBytesScannedPerQuery: 53687091200,
+          resourceMonitorId: 'prv-mon-ws',
+          costCenterDepartmentId: 'prv-dept-rev',
+          state: 'RUNNING',
+          version: 4
+        },
+        {
+          id: 'prv-clu-etl',
+          code: 'ETL_INGEST_PROD',
+          name: 'Production ELT Ingestion Pool',
+          workloadType: 'ETL_INGEST',
+          sizeTier: 'L',
+          minClusters: 1,
+          maxClusters: 4,
+          autoSuspendSeconds: 120,
+          autoResume: true,
+          maxStatementTimeoutSeconds: 1800,
+          maxBytesScannedPerQuery: 2199023255552,
+          resourceMonitorId: 'prv-mon-etl',
+          costCenterDepartmentId: 'prv-dept-eng',
+          state: 'RUNNING',
+          version: 7
+        },
+        {
+          id: 'prv-clu-bi',
+          code: 'BI_REPORTING_EXEC',
+          name: 'Executive BI Multi-Cluster Pool',
+          workloadType: 'BI_REPORTING',
+          sizeTier: 'M',
+          minClusters: 2,
+          maxClusters: 6,
+          autoSuspendSeconds: 180,
+          autoResume: true,
+          maxStatementTimeoutSeconds: 120,
+          maxBytesScannedPerQuery: 214748364800,
+          resourceMonitorId: 'prv-mon-bi',
+          costCenterDepartmentId: 'prv-dept-rev',
+          state: 'RUNNING',
+          version: 9
+        },
+        {
+          id: 'prv-clu-adhoc',
+          code: 'ADHOC_ANALYST',
+          name: 'Ad-Hoc SQL Exploration Pool',
+          workloadType: 'ADHOC_ANALYST',
+          sizeTier: 'XS',
+          minClusters: 1,
+          maxClusters: 3,
+          autoSuspendSeconds: 60,
+          autoResume: true,
+          maxStatementTimeoutSeconds: 300,
+          maxBytesScannedPerQuery: 53687091200,
+          resourceMonitorId: 'prv-mon-adhoc',
+          costCenterDepartmentId: 'prv-dept-fin',
+          state: 'SUSPENDED',
+          version: 5
+        },
+        {
+          id: 'prv-clu-compact',
+          code: 'LAKEHOUSE_COMPACT_XL',
+          name: 'Iceberg Compaction & Backfill',
+          workloadType: 'ETL_INGEST',
+          sizeTier: 'XL',
+          minClusters: 1,
+          maxClusters: 2,
+          autoSuspendSeconds: 300,
+          autoResume: true,
+          maxStatementTimeoutSeconds: 3600,
+          maxBytesScannedPerQuery: 5497558138880,
+          resourceMonitorId: 'prv-mon-ws',
+          costCenterDepartmentId: 'prv-dept-eng',
+          state: 'RESIZING',
+          version: 6
+        },
+        {
+          id: 'prv-clu-ds',
+          code: 'DS_ML_PUSHDOWN',
+          name: 'Data Science Feature Pushdown',
+          workloadType: 'DATA_SCIENCE',
+          sizeTier: '2XL',
+          minClusters: 1,
+          maxClusters: 4,
+          autoSuspendSeconds: 300,
+          autoResume: false,
+          maxStatementTimeoutSeconds: 3600,
+          maxBytesScannedPerQuery: 1099511627776,
+          resourceMonitorId: 'prv-mon-ds',
+          costCenterDepartmentId: 'prv-dept-ml',
+          state: 'SUSPENDED_BY_QUOTA',
+          version: 8
+        }
+      ];
+
+      const PREVIEW_SHARES = [
+        {
+          id: 'prv-shr-out-01',
+          shareCode: 'SHR-OUT-2026-01',
+          name: 'Retail Partner Attribution Clean Room',
+          direction: 'OUTBOUND',
+          sharedTableIds: ['prv-tbl-cust-ltv', 'prv-tbl-rev-daily'],
+          recipientWorkspaceOrOrg: 'Apex Retail Media Network (Org #4412)',
+          cleanRoomMinGroupSize: 25,
+          expiresAt: '2027-06-30T23:59:59Z',
+          approvalStatus: 'ACTIVE',
+          activeWorkItemId: 'WI-STEWARD-2026-019',
+          version: 3
+        },
+        {
+          id: 'prv-shr-out-02',
+          shareCode: 'SHR-OUT-2026-02',
+          name: 'Q4 Agency Co-Marketing Overlap',
+          direction: 'OUTBOUND',
+          sharedTableIds: ['prv-tbl-cust-ltv'],
+          recipientWorkspaceOrOrg: 'Vanguard Growth Partners (Org #8821)',
+          cleanRoomMinGroupSize: 50,
+          expiresAt: '2027-03-31T23:59:59Z',
+          approvalStatus: 'PENDING_STEWARD',
+          activeWorkItemId: 'WI-STEWARD-2026-041',
+          version: 1
+        },
+        {
+          id: 'prv-shr-out-03',
+          shareCode: 'SHR-OUT-2026-03',
+          name: 'External Audit Financial Ledger Pack',
+          direction: 'OUTBOUND',
+          sharedTableIds: ['prv-tbl-fin-inv'],
+          recipientWorkspaceOrOrg: 'KPMG Assurance Sandbox (Org #1094)',
+          cleanRoomMinGroupSize: 25,
+          expiresAt: '2027-02-28T23:59:59Z',
+          approvalStatus: 'DRAFT',
+          activeWorkItemId: null,
+          version: 1
+        },
+        {
+          id: 'prv-shr-in-04',
+          shareCode: 'SHR-IN-2026-04',
+          name: 'Global FX & Macro Rates Feed (Inbound)',
+          direction: 'INBOUND',
+          sharedTableIds: ['prv-tbl-rev-daily'],
+          recipientWorkspaceOrOrg: 'Bloomberg Open Market Exchange (Provider #012)',
+          cleanRoomMinGroupSize: 0,
+          expiresAt: '2027-12-31T23:59:59Z',
+          approvalStatus: 'ACTIVE',
+          activeWorkItemId: null,
+          version: 2
+        }
+      ];
+
+      const state = {
+        activeEntity: 'cluster',
+        editRecordId: null,
+        dirty: false,
+        usingLiveApi: false,
+        clusters: [],
+        monitors: [],
+        shares: [],
+        tables: [],
+        catalogs: [],
+        departments: [],
+        budgets: [],
+        selectedWorkload: 'BI_REPORTING',
+        selectedSizeTier: 'M',
+        selectedSuspendAction: 'SUSPEND_AFTER_RUNNING',
+        selectedTableIds: new Set(['prv-tbl-cust-ltv']),
+        tableSearch: '',
+        pendingConfirmFn: null
+      };
+
+      function esc(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+      window.esc = esc;
+
+      function toast(message, type) {
+        const stack = document.getElementById('toastStack');
+        if (!stack) return;
+        const item = document.createElement('div');
+        item.className = 'toast-item ' + (type || 'info');
+        const icon = type === 'success' ? 'fa-circle-check' : type === 'error' ? 'fa-circle-exclamation' : 'fa-circle-info';
+        item.innerHTML = '<i class="fas ' + icon + '" aria-hidden="true"></i><span>' + esc(message) + '</span>';
+        stack.appendChild(item);
+        setTimeout(function () {
+          if (item.parentNode) item.parentNode.removeChild(item);
+        }, 4200);
+        if (window.rapiderApi && typeof window.rapiderApi.showNotification === 'function') {
+          try {
+            window.rapiderApi.showNotification({ type: type || 'info', message: message });
+          } catch (_) {}
+        }
+      }
+      window.toast = toast;
+
+      function generateId(prefix) {
+        if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+          return window.crypto.randomUUID();
+        }
+        return (prefix || 'id') + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+      }
+
+      function fmtNumber(n) {
+        return Number(n || 0).toLocaleString('en-US');
+      }
+
+      function fmtDecimal(n, digits) {
+        return Number(n || 0).toLocaleString('en-US', {
+          minimumFractionDigits: digits == null ? 2 : digits,
+          maximumFractionDigits: digits == null ? 2 : digits
+        });
+      }
+
+      function fmtCompactRows(n) {
+        const val = Number(n || 0);
+        if (val >= 1e9) return (val / 1e9).toFixed(2) + 'B';
+        if (val >= 1e6) return (val / 1e6).toFixed(2) + 'M';
+        if (val >= 1e3) return (val / 1e3).toFixed(1) + 'K';
+        return String(val);
+      }
+
+      function clearEntitySwrCache(entityName) {
+        if (window.rapiderApi && typeof window.rapiderApi.clearCache === 'function') {
+          try { window.rapiderApi.clearCache(entityName); } catch (_) {}
+        }
+        try {
+          const keysToRemove = [];
+          for (let i = 0; i < sessionStorage.length; i++) {
+            const k = sessionStorage.key(i);
+            if (k && (k.indexOf('swr_find_' + entityName) === 0 || k.indexOf('swr_count_' + entityName) === 0)) {
+              keysToRemove.push(k);
+            }
+          }
+          keysToRemove.forEach(function (k) { sessionStorage.removeItem(k); });
+        } catch (_) {}
+      }
+
+      function closeDrawerContainer() {
+        if (window.rapiderApi && typeof window.rapiderApi.closePageDrawer === 'function') {
+          try {
+            window.rapiderApi.closePageDrawer();
+            return;
+          } catch (_) {}
+        }
+        if (window.parent && window.parent !== window) {
+          try {
+            window.parent.postMessage({ type: 'RAPIDER_UI_ACTION', action: { type: 'closePageDrawer' } }, '*');
+            return;
+          } catch (_) {}
+        }
+        const targetRoute = state.activeEntity === 'monitor'
+          ? 'resource-monitors'
+          : state.activeEntity === 'share'
+            ? 'data-shares'
+            : 'compute-clusters';
+        navigateRoute(targetRoute);
+      }
+
+      function navigateRoute(route, id) {
+        if (window.rapiderApi && typeof window.rapiderApi.navigate === 'function') {
+          window.rapiderApi.navigate(id ? [route, id] : [route]);
+        } else {
+          window.location.hash = '#/' + route + (id ? '/' + encodeURIComponent(id) : '');
+        }
+      }
+
+      function openConfirmModal(opts) {
+        const dlg = document.getElementById('rapiderConfirmModal');
+        document.getElementById('rapiderConfirmTitle').textContent = opts.title || 'Confirm Action';
+        document.getElementById('rapiderConfirmMessage').textContent = opts.message || '';
+        document.getElementById('rapiderConfirmCancelBtn').textContent = opts.cancelText || 'Cancel';
+        document.getElementById('rapiderConfirmOkBtn').textContent = opts.okText || 'Confirm';
+        state.pendingConfirmFn = opts.onConfirm || null;
+        if (dlg && typeof dlg.showModal === 'function') {
+          dlg.showModal();
+        } else if (dlg) {
+          dlg.setAttribute('open', 'open');
+        }
+      }
+
+      function closeConfirmModal() {
+        const dlg = document.getElementById('rapiderConfirmModal');
+        if (!dlg) return;
+        if (typeof dlg.close === 'function') dlg.close();
+        else dlg.removeAttribute('open');
+      }
+
+      function getCatalogName(catalogId) {
+        const cat = state.catalogs.find(function (c) { return c.id === catalogId; });
+        return cat ? (cat.databaseName + '.' + cat.schemaName) : 'PROD_WAREHOUSE.MARTS';
+      }
+
+      function getTablePiiColumns(table) {
+        const cols = Array.isArray(table && table.columnsJson) ? table.columnsJson : [];
+        return cols.filter(function (c) { return Boolean(c && c.maskingPolicyId); });
+      }
+
+      function resolveIncomingPayload() {
+        const out = { entity: null, mode: null, id: null };
+        try {
+          if (window.rapiderApi) {
+            const p = typeof window.rapiderApi.getDrawerPayload === 'function'
+              ? window.rapiderApi.getDrawerPayload()
+              : typeof window.rapiderApi.getPagePayload === 'function'
+                ? window.rapiderApi.getPagePayload()
+                : null;
+            if (p && typeof p === 'object') {
+              if (p.entity) out.entity = p.entity;
+              if (p.mode) out.mode = p.mode;
+              if (p.id) out.id = p.id;
+            }
+            if (typeof window.rapiderApi.getRouteParam === 'function') {
+              const rid = window.rapiderApi.getRouteParam('id');
+              const rent = window.rapiderApi.getRouteParam('entity');
+              if (rid && !out.id) out.id = rid;
+              if (rent && !out.entity) out.entity = rent;
+            }
+          }
+        } catch (_) {}
+
+        try {
+          const sp = new URLSearchParams(window.location.search);
+          if (sp.get('entity') && !out.entity) out.entity = sp.get('entity');
+          if (sp.get('mode') && !out.mode) out.mode = sp.get('mode');
+          if (sp.get('id') && !out.id) out.id = sp.get('id');
+        } catch (_) {}
+
+        try {
+          const h = window.location.hash || '';
+          const qIdx = h.indexOf('?');
+          if (qIdx >= 0) {
+            const hp = new URLSearchParams(h.slice(qIdx + 1));
+            if (hp.get('entity') && !out.entity) out.entity = hp.get('entity');
+            if (hp.get('mode') && !out.mode) out.mode = hp.get('mode');
+            if (hp.get('id') && !out.id) out.id = hp.get('id');
+          }
+          const segs = h.replace(/^#\/?/, '').split('?')[0].split('/').filter(Boolean);
+          if (segs[0] === 'cluster-monitor-drawer' && segs[1] && !out.id) {
+            out.id = decodeURIComponent(segs[1]);
+          }
+        } catch (_) {}
+
+        return out;
+      }
+
+      async function loadAllData() {
+        const api = window.rapiderApi;
+        const canFetch = api && typeof api.findSWR === 'function';
+        if (canFetch) {
+          state.usingLiveApi = true;
+          try {
+            const results = await Promise.all([
+              api.findSWR('DatComputeCluster', { order: ['code ASC'] }).catch(function () { return []; }),
+              api.findSWR('DatResourceMonitor', { order: ['name ASC'] }).catch(function () { return []; }),
+              api.findSWR('DatDataShare', { order: ['shareCode ASC'] }).catch(function () { return []; }),
+              api.findSWR('DatWarehouseTable', { order: ['tableName ASC'] }).catch(function () { return []; }),
+              api.findSWR('DatDatabaseCatalog', { order: ['databaseName ASC'] }).catch(function () { return []; }),
+              api.findSWR('HrDepartment', { order: ['code ASC'] }).catch(function () { return []; }),
+              api.findSWR('FinBudget', { order: ['fiscalYear DESC'] }).catch(function () { return []; })
+            ]);
+            const clean = function (arr) {
+              return Array.isArray(arr) ? arr.filter(function (item) { return item && item.isDeleted !== true; }) : [];
+            };
+            state.clusters = clean(results[0]);
+            state.monitors = clean(results[1]);
+            state.shares = clean(results[2]);
+            state.tables = clean(results[3]);
+            state.catalogs = clean(results[4]);
+            state.departments = clean(results[5]);
+            state.budgets = clean(results[6]);
+          } catch (_) {
+            state.usingLiveApi = false;
+          }
+        }
+
+        if (!canFetch || (state.clusters.length === 0 && state.monitors.length === 0 && state.shares.length === 0)) {
+          state.clusters = PREVIEW_CLUSTERS.slice();
+          state.monitors = PREVIEW_MONITORS.slice();
+          state.shares = PREVIEW_SHARES.slice();
+          state.tables = PREVIEW_TABLES.slice();
+          state.catalogs = PREVIEW_CATALOGS.slice();
+          state.departments = PREVIEW_DEPARTMENTS.slice();
+          state.budgets = PREVIEW_BUDGETS.slice();
+        }
+      }
+
+      function populateDropdownOptions() {
+        const cluMonSel = document.getElementById('cluMonitorId');
+        const cluDeptSel = document.getElementById('cluDeptId');
+        const monBudgetSel = document.getElementById('monBudgetId');
+
+        if (cluMonSel) {
+          cluMonSel.innerHTML = '<option value="">— No Resource Monitor —</option>' +
+            state.monitors.map(function (m) {
+              const code = m.recordCode ? m.recordCode + ' · ' : '';
+              return '<option value="' + esc(m.id) + '">' + esc(code + m.name) + ' (' + esc(m.status || 'HEALTHY') + ')</option>';
+            }).join('');
+        }
+
+        if (cluDeptSel) {
+          cluDeptSel.innerHTML = '<option value="">— Unassigned Cost Center —</option>' +
+            state.departments.map(function (d) {
+              const cc = d.costCenterCode ? ' · ' + d.costCenterCode : '';
+              return '<option value="' + esc(d.id) + '">' + esc(d.name) + ' (' + esc(d.code || 'DEPT') + esc(cc) + ')</option>';
+            }).join('');
+        }
+
+        if (monBudgetSel) {
+          monBudgetSel.innerHTML = '<option value="">— Unlinked FinBudget —</option>' +
+            state.budgets.map(function (b) {
+              return '<option value="' + esc(b.id) + '">' + esc(b.fiscalYear || 'FY2026') + ' · ' + esc(b.scenarioId || 'BASE') + ' ($' + fmtNumber(b.totalAmount) + ')</option>';
+            }).join('');
+        }
+      }
+
+      function populateRecordContextPicker() {
+        const sel = document.getElementById('recordContextSelect');
+        if (!sel) return;
+        let list = [];
+        if (state.activeEntity === 'cluster') list = state.clusters;
+        else if (state.activeEntity === 'monitor') list = state.monitors;
+        else list = state.shares;
+
+        const labelFor = function (item) {
+          if (state.activeEntity === 'cluster') return (item.code || 'CLUSTER') + ' — ' + (item.name || '');
+          if (state.activeEntity === 'monitor') return (item.recordCode ? item.recordCode + ' — ' : '') + (item.name || '');
+          return (item.shareCode || 'SHARE') + ' — ' + (item.name || '');
+        };
+
+        sel.innerHTML = '<option value="">+ Create New ' + (state.activeEntity === 'cluster' ? 'Cluster' : state.activeEntity === 'monitor' ? 'Monitor' : 'Data Share') + '</option>' +
+          list.map(function (item) {
+            const selectedAttr = item.id === state.editRecordId ? ' selected' : '';
+            return '<option value="' + esc(item.id) + '"' + selectedAttr + '>' + esc(labelFor(item)) + '</option>';
+          }).join('');
+
+        document.getElementById('tabCountCluster').textContent = String(state.clusters.length);
+        document.getElementById('tabCountMonitor').textContent = String(state.monitors.length);
+        document.getElementById('tabCountShare').textContent = String(state.shares.length);
+      }
+
+      function applyEntityModeUI() {
+        const tabs = document.querySelectorAll('.entity-tab');
+        tabs.forEach(function (t) {
+          const isMatch = t.getAttribute('data-entity') === state.activeEntity;
+          t.classList.toggle('active', isMatch);
+          t.setAttribute('aria-selected', isMatch ? 'true' : 'false');
+        });
+
+        document.getElementById('clusterForm').style.display = state.activeEntity === 'cluster' ? 'block' : 'none';
+        document.getElementById('monitorForm').style.display = state.activeEntity === 'monitor' ? 'block' : 'none';
+        document.getElementById('shareForm').style.display = state.activeEntity === 'share' ? 'block' : 'none';
+
+        const parentBtn = document.getElementById('btnReturnParent');
+        const parentLbl = document.getElementById('btnReturnParentLabel');
+        const primaryLbl = document.getElementById('btnPrimarySaveLabel');
+        const draftBtn = document.getElementById('btnSaveDraftShare');
+
+        if (state.activeEntity === 'cluster') {
+          parentBtn.setAttribute('href', '#/compute-clusters');
+          parentLbl.textContent = 'Compute Clusters';
+          primaryLbl.textContent = state.editRecordId ? 'Save Cluster Changes' : 'Provision Compute Cluster';
+          draftBtn.style.display = 'none';
+        } else if (state.activeEntity === 'monitor') {
+          parentBtn.setAttribute('href', '#/resource-monitors');
+          parentLbl.textContent = 'Resource Monitors';
+          primaryLbl.textContent = state.editRecordId ? 'Save Monitor Quota' : 'Create Resource Monitor';
+          draftBtn.style.display = 'none';
+        } else {
+          parentBtn.setAttribute('href', '#/data-shares');
+          parentLbl.textContent = 'Secure Data Sharing';
+          primaryLbl.textContent = 'Submit for Steward Approval';
+          draftBtn.style.display = 'inline-flex';
+        }
+
+        const modeBadge = document.getElementById('activeModeBadge');
+        modeBadge.textContent = state.editRecordId ? 'Edit Mode' : 'Create Mode';
+        modeBadge.className = 'tag ' + (state.editRecordId ? 'tag-info' : 'tag-primary');
+
+        populateRecordContextPicker();
+        updateLiveTelemetryAndRail();
+      }
+
+      function resetClusterFormDefaults() {
+        state.editRecordId = null;
+        state.selectedWorkload = 'BI_REPORTING';
+        state.selectedSizeTier = 'M';
+        document.getElementById('cluCode').value = '';
+        document.getElementById('cluName').value = '';
+        document.getElementById('cluMinClusters').value = '1';
+        document.getElementById('cluMaxClusters').value = '3';
+        document.getElementById('cluAutoSuspend').value = '120';
+        document.getElementById('cluAutoResume').checked = true;
+        document.getElementById('cluAutoResume').disabled = false;
+        document.getElementById('cluStateSelect').value = 'SUSPENDED';
+        document.getElementById('cluTimeout').value = '300';
+        document.getElementById('cluScanCapGb').value = '50';
+        document.getElementById('cluMonitorId').value = state.monitors[0] ? state.monitors[0].id : '';
+        document.getElementById('cluDeptId').value = state.departments[0] ? state.departments[0].id : '';
+        syncClusterChoiceGrids();
+      }
+
+      function hydrateClusterForm(record) {
+        if (!record) { resetClusterFormDefaults(); return; }
+        state.editRecordId = record.id;
+        state.selectedWorkload = record.workloadType || 'ADHOC_ANALYST';
+        state.selectedSizeTier = record.sizeTier || 'XS';
+        document.getElementById('cluCode').value = record.code || '';
+        document.getElementById('cluName').value = record.name || '';
+        document.getElementById('cluMinClusters').value = String(record.minClusters || 1);
+        document.getElementById('cluMaxClusters').value = String(record.maxClusters || 1);
+        document.getElementById('cluAutoSuspend').value = String(record.autoSuspendSeconds || 60);
+        document.getElementById('cluAutoResume').checked = Boolean(record.autoResume);
+        document.getElementById('cluStateSelect').value = record.state || 'SUSPENDED';
+        document.getElementById('cluTimeout').value = String(record.maxStatementTimeoutSeconds || 300);
+        const capGb = Math.max(1, Math.round(Number(record.maxBytesScannedPerQuery || 53687091200) / GB_BYTES));
+        document.getElementById('cluScanCapGb').value = String(capGb);
+        document.getElementById('cluMonitorId').value = record.resourceMonitorId || '';
+        document.getElementById('cluDeptId').value = record.costCenterDepartmentId || '';
+        syncClusterChoiceGrids();
+      }
+
+      function syncClusterChoiceGrids() {
+        document.querySelectorAll('#cluWorkloadGrid .choice-card').forEach(function (card) {
+          card.classList.toggle('selected', card.getAttribute('data-workload') === state.selectedWorkload);
+        });
+        document.querySelectorAll('#cluSizeGrid .size-pill-card').forEach(function (card) {
+          card.classList.toggle('selected', card.getAttribute('data-size') === state.selectedSizeTier);
+        });
+      }
+
+      function resetMonitorFormDefaults() {
+        state.editRecordId = null;
+        state.selectedSuspendAction = 'SUSPEND_AFTER_RUNNING';
+        document.getElementById('monCode').value = '';
+        document.getElementById('monName').value = '';
+        document.getElementById('monScopeType').value = 'COMPUTE_CLUSTER';
+        document.getElementById('monPeriodUnit').value = 'MONTHLY';
+        document.getElementById('monBudgetId').value = state.budgets[0] ? state.budgets[0].id : '';
+        document.getElementById('monQuota').value = '1500.00';
+        document.getElementById('monUsed').value = '0.00';
+        document.getElementById('monPrice').value = '3.00';
+        document.getElementById('monNotifyPct').value = '75';
+        document.getElementById('monEscalatePct').value = '90';
+        syncMonitorChoiceGrid();
+      }
+
+      function hydrateMonitorForm(record) {
+        if (!record) { resetMonitorFormDefaults(); return; }
+        state.editRecordId = record.id;
+        state.selectedSuspendAction = record.suspendAction || 'SUSPEND_AFTER_RUNNING';
+        document.getElementById('monCode').value = record.recordCode || '';
+        document.getElementById('monName').value = record.name || '';
+        document.getElementById('monScopeType').value = record.scopeType || 'COMPUTE_CLUSTER';
+        document.getElementById('monPeriodUnit').value = record.periodUnit || 'MONTHLY';
+        document.getElementById('monBudgetId').value = record.linkedBudgetId || '';
+        document.getElementById('monQuota').value = Number(record.creditQuota || 0).toFixed(2);
+        document.getElementById('monUsed').value = Number(record.creditsUsed || 0).toFixed(2);
+        document.getElementById('monPrice').value = Number(record.unitPriceUsd || 3).toFixed(2);
+        document.getElementById('monNotifyPct').value = String(record.notifyAtPct || 75);
+        document.getElementById('monEscalatePct').value = String(record.escalateWorkItemAtPct || 90);
+        syncMonitorChoiceGrid();
+      }
+
+      function syncMonitorChoiceGrid() {
+        document.querySelectorAll('#monActionGrid .choice-card').forEach(function (card) {
+          card.classList.toggle('selected', card.getAttribute('data-suspend-action') === state.selectedSuspendAction);
+        });
+      }
+
+      function formatDefaultExpiry(days) {
+        const dt = new Date(Date.now() + days * 86400000);
+        return dt.toISOString().slice(0, 10);
+      }
+
+      function resetShareFormDefaults() {
+        state.editRecordId = null;
+        document.getElementById('shrCode').value = '';
+        document.getElementById('shrName').value = '';
+        document.getElementById('shrDirection').value = 'OUTBOUND';
+        document.getElementById('shrRecipient').value = '';
+        document.getElementById('shrExpires').value = formatDefaultExpiry(180);
+        document.getElementById('shrCleanRoomK').value = '25';
+        const defaultTbl = state.tables.find(function (t) { return t.tableName === 'customer_ltv'; }) || state.tables[0];
+        state.selectedTableIds = new Set(defaultTbl ? [defaultTbl.id] : []);
+        renderShareTableChecklist();
+      }
+
+      function hydrateShareForm(record) {
+        if (!record) { resetShareFormDefaults(); return; }
+        state.editRecordId = record.id;
+        document.getElementById('shrCode').value = record.shareCode || '';
+        document.getElementById('shrName').value = record.name || '';
+        document.getElementById('shrDirection').value = record.direction || 'OUTBOUND';
+        document.getElementById('shrRecipient').value = record.recipientWorkspaceOrOrg || '';
+        document.getElementById('shrExpires').value = record.expiresAt ? String(record.expiresAt).slice(0, 10) : formatDefaultExpiry(180);
+        document.getElementById('shrCleanRoomK').value = String(record.cleanRoomMinGroupSize == null ? 25 : record.cleanRoomMinGroupSize);
+        state.selectedTableIds = new Set(Array.isArray(record.sharedTableIds) ? record.sharedTableIds : []);
+        renderShareTableChecklist();
+      }
+
+      function renderShareTableChecklist() {
+        const listEl = document.getElementById('shrTableChecklist');
+        if (!listEl) return;
+        const term = (state.tableSearch || '').trim().toLowerCase();
+        const filtered = state.tables.filter(function (t) {
+          if (!term) return true;
+          const full = (getCatalogName(t.catalogId) + '.' + t.tableName + ' ' + (t.tableFormat || '')).toLowerCase();
+          return full.indexOf(term) >= 0;
+        });
+
+        document.getElementById('shrSelectedCountBadge').textContent =
+          state.selectedTableIds.size + (state.selectedTableIds.size === 1 ? ' table selected' : ' tables selected');
+
+        if (filtered.length === 0) {
+          listEl.innerHTML = '<div style="padding:16px;text-align:center;color:var(--muted);border:1px dashed var(--border-strong);border-radius:10px;">No warehouse tables match "' + esc(state.tableSearch) + '"</div>';
+          return;
+        }
+
+        listEl.innerHTML = filtered.map(function (t) {
+          const isChecked = state.selectedTableIds.has(t.id);
+          const piiCols = getTablePiiColumns(t);
+          const catalogLabel = getCatalogName(t.catalogId);
+          const piiTag = piiCols.length > 0
+            ? '<span class="tag tag-warning"><i class="fas fa-user-shield" aria-hidden="true"></i>' + piiCols.length + ' PII Mask</span>'
+            : '<span class="tag tag-success">No PII</span>';
+          return '<label class="table-check-item' + (isChecked ? ' checked' : '') + '">' +
+            '<span class="table-check-left">' +
+              '<input type="checkbox" data-table-id="' + esc(t.id) + '"' + (isChecked ? ' checked' : '') + '>' +
+              '<span>' +
+                '<div class="table-check-name mono">' + esc(catalogLabel) + '.' + esc(t.tableName) + '</div>' +
+                '<div class="table-check-meta tabular">' + esc(t.tableFormat) + ' · ' + fmtCompactRows(t.rowCount) + ' rows</div>' +
+              '</span>' +
+            '</span>' +
+            '<span class="table-check-badges">' + piiTag + '</span>' +
+          '</label>';
+        }).join('');
+      }
+
+      function computeMonitorStatus(used, quota, notifyPct, escPct) {
+        if (quota <= 0) return 'EXHAUSTED';
+        const pct = (used / quota) * 100;
+        if (pct >= 100) return 'EXHAUSTED';
+        if (pct >= escPct) return 'ESCALATED';
+        if (pct >= notifyPct) return 'WARNING';
+        return 'HEALTHY';
+      }
+
+      function renderReplicaSlots(minC, maxC) {
+        const slots = document.getElementById('cluReplicaSlots');
+        if (!slots) return;
+        let html = '';
+        for (let i = 1; i <= 10; i++) {
+          let cls = 'replica-slot';
+          if (i <= minC) cls += ' base';
+          else if (i <= maxC) cls += ' burst';
+          html += '<span class="' + cls + '"></span>';
+        }
+        slots.innerHTML = html;
+      }
+
+      function updateLiveTelemetryAndRail() {
+        const heroEyebrow = document.getElementById('heroEyebrow');
+        const heroBadge = document.getElementById('heroBadge');
+        const heroFigure = document.getElementById('heroFigure');
+        const heroSub = document.getElementById('heroSub');
+        const heroMeterTrack = document.getElementById('heroMeterTrack');
+        const heroKvGrid = document.getElementById('heroKvGrid');
+        const checklistEl = document.getElementById('invariantChecklist');
+        const ctxTitle = document.getElementById('contextualRailTitle');
+        const ctxBody = document.getElementById('contextualRailBody');
+
+        if (state.activeEntity === 'cluster') {
+          const minC = Math.max(1, parseInt(document.getElementById('cluMinClusters').value || '1', 10));
+          const maxC = Math.max(1, parseInt(document.getElementById('cluMaxClusters').value || '1', 10));
+          const suspendS = parseInt(document.getElementById('cluAutoSuspend').value || '60', 10);
+          const timeoutS = parseInt(document.getElementById('cluTimeout').value || '300', 10);
+          const scanGb = parseInt(document.getElementById('cluScanCapGb').value || '50', 10);
+          const cluState = document.getElementById('cluStateSelect').value;
+          const autoResumeCheckbox = document.getElementById('cluAutoResume');
+          const monId = document.getElementById('cluMonitorId').value;
+          const deptId = document.getElementById('cluDeptId').value;
+          const codeVal = (document.getElementById('cluCode').value || 'NEW_POOL').trim().toUpperCase();
+
+          const crPerCluster = TIER_CREDITS[state.selectedSizeTier] || 4;
+          const minCrHr = crPerCluster * minC;
+          const maxCrHr = crPerCluster * maxC;
+
+          document.getElementById('cluReplicaSummary').textContent = minC + ' base · up to ' + maxC + ' replicas';
+          renderReplicaSlots(minC, maxC);
+          document.getElementById('cluScanBytesHint').textContent =
+            'Stored as ' + fmtNumber(scanGb * GB_BYTES) + ' bytes (ABORTED_SCAN_CAP enforcement).';
+
+          const stateTag = document.getElementById('clusterStateTag');
+          stateTag.textContent = cluState;
+          stateTag.className = 'tag mono ' + (
+            cluState === 'RUNNING' ? 'tag-success'
+              : cluState === 'RESIZING' ? 'tag-info'
+                : cluState === 'SUSPENDED_BY_QUOTA' ? 'tag-danger'
+                  : 'tag-neutral'
+          );
+
+          const isQuotaLocked = cluState === 'SUSPENDED_BY_QUOTA';
+          const quotaBanner = document.getElementById('clusterQuotaLockBanner');
+          quotaBanner.style.display = isQuotaLocked ? 'flex' : 'none';
+          if (isQuotaLocked) {
+            autoResumeCheckbox.checked = false;
+            autoResumeCheckbox.disabled = true;
+            document.getElementById('cluAutoResumeBadge').textContent = 'Blocked by Quota';
+            document.getElementById('cluAutoResumeBadge').className = 'tag tag-danger';
+            document.getElementById('cluAutoResumeDesc').textContent = 'Auto-resume is locked while state === SUSPENDED_BY_QUOTA (AC-08).';
+          } else {
+            autoResumeCheckbox.disabled = false;
+            document.getElementById('cluAutoResumeBadge').textContent = autoResumeCheckbox.checked ? 'Enabled' : 'Manual Wake';
+            document.getElementById('cluAutoResumeBadge').className = 'tag ' + (autoResumeCheckbox.checked ? 'tag-success' : 'tag-neutral');
+            document.getElementById('cluAutoResumeDesc').textContent = 'Wakes suspended compute pool sub-second when a worksheet or BI tile executes.';
+          }
+
+          heroEyebrow.textContent = 'ESTIMATED CLUSTER BURN ENVELOPE';
+          heroBadge.textContent = state.selectedSizeTier + ' · ' + minC + '–' + maxC + 'x';
+          heroFigure.textContent = fmtDecimal(minCrHr) + ' – ' + fmtDecimal(maxCrHr) + ' cr/hr';
+          heroSub.textContent = '$' + fmtDecimal(minCrHr * 3) + ' – $' + fmtDecimal(maxCrHr * 3) + '/hr @ $3.00/cr · Auto-suspend ' + suspendS + 's';
+          heroMeterTrack.style.display = 'none';
+
+          const mon = state.monitors.find(function (m) { return m.id === monId; });
+          const dept = state.departments.find(function (d) { return d.id === deptId; });
+          heroKvGrid.innerHTML =
+            '<div><div class="hero-kv-label">Workload Lane</div><div class="hero-kv-val">' + esc(state.selectedWorkload) + '</div></div>' +
+            '<div><div class="hero-kv-label">Scan Guardrail</div><div class="hero-kv-val tabular">' + fmtNumber(scanGb) + ' GB / query</div></div>' +
+            '<div><div class="hero-kv-label">Timeout Ceiling</div><div class="hero-kv-val tabular">' + fmtNumber(timeoutS) + 's</div></div>' +
+            '<div><div class="hero-kv-label">Cost Center</div><div class="hero-kv-val">' + esc(dept ? dept.code : 'Unassigned') + '</div></div>';
+
+          const checks = [
+            { ok: /^[A-Z0-9_]{2,48}$/.test(codeVal), text: 'Valid uppercase cluster code (' + esc(codeVal) + ')' },
+            { ok: minC >= 1 && minC <= maxC && maxC <= 10, text: 'Multi-cluster bounds: 1 <= ' + minC + ' <= ' + maxC + ' <= 10' },
+            { ok: suspendS >= 30, text: 'Auto-suspend threshold >= 30s (' + suspendS + 's)' },
+            { ok: Boolean(mon), warn: !mon, text: mon ? 'Bound monitor: ' + esc(mon.recordCode || mon.name) : 'No resource monitor bound yet' }
+          ];
+          checklistEl.innerHTML = checks.map(renderCheckRow).join('');
+
+          ctxTitle.innerHTML = state.selectedWorkload === 'DATA_SCIENCE'
+            ? '<i class="fas fa-flask" style="color:var(--primary);" aria-hidden="true"></i><span>Notebook Pushdown Bridge (DWH-012)</span>'
+            : '<i class="fas fa-shield-halved" style="color:var(--primary);" aria-hidden="true"></i><span>Bound Resource Monitor Pulse</span>';
+
+          if (state.selectedWorkload === 'DATA_SCIENCE') {
+            ctxBody.innerHTML =
+              '<p class="panel-sub">Platform Notebooks connect to this pool via governed DataFrame pushdown while enforcing #100 row/column masking:</p>' +
+              '<pre class="code-box mono">rapider.warehouse.connect(\n  cluster="' + esc(codeVal) + '",\n  caller_app="platform-notebooks",\n  scan_cap_gb=' + scanGb + '\n)</pre>';
+          } else if (mon) {
+            const pct = mon.creditQuota > 0 ? Math.min(100, (mon.creditsUsed / mon.creditQuota) * 100) : 0;
+            ctxBody.innerHTML =
+              '<div class="deep-link-row"><span><strong>' + esc(mon.name) + '</strong></span><span class="tag ' + (pct >= 90 ? 'tag-danger' : 'tag-success') + ' tabular">' + pct.toFixed(1) + '%</span></div>' +
+              '<div style="font-size:12px;color:var(--muted);">Used <span class="tabular">' + fmtDecimal(mon.creditsUsed) + '</span> / <span class="tabular">' + fmtDecimal(mon.creditQuota) + '</span> cr · Action: <span class="mono">' + esc(mon.suspendAction) + '</span></div>' +
+              '<button type="button" class="btn sm" id="ctxEditMonitorBtn"><i class="fas fa-pen" aria-hidden="true"></i><span>Edit Bound Monitor</span></button>';
+            const jumpBtn = document.getElementById('ctxEditMonitorBtn');
+            if (jumpBtn) {
+              jumpBtn.addEventListener('click', function () {
+                switchEntityAndLoad('monitor', mon.id);
+              });
+            }
+          } else {
+            ctxBody.innerHTML = '<p class="panel-sub">Bind a <span class="mono">DatResourceMonitor</span> to prevent unbudgeted warehouse credit burn.</p>';
+          }
+        } else if (state.activeEntity === 'monitor') {
+          const quota = parseFloat(document.getElementById('monQuota').value || '0') || 0;
+          const used = parseFloat(document.getElementById('monUsed').value || '0') || 0;
+          const price = parseFloat(document.getElementById('monPrice').value || '3') || 3;
+          const notifyPct = parseInt(document.getElementById('monNotifyPct').value || '75', 10);
+          const escPct = parseInt(document.getElementById('monEscalatePct').value || '90', 10);
+          const periodUnit = document.getElementById('monPeriodUnit').value;
+          const scopeType = document.getElementById('monScopeType').value;
+
+          const burnPct = quota > 0 ? Math.min(100, (used / quota) * 100) : 100;
+          const projectedStatus = computeMonitorStatus(used, quota, notifyPct, escPct);
+          const statusTag = document.getElementById('monStatusTag');
+          statusTag.textContent = projectedStatus;
+          statusTag.className = 'tag mono ' + (
+            projectedStatus === 'EXHAUSTED' ? 'tag-danger'
+              : projectedStatus === 'ESCALATED' ? 'tag-danger'
+                : projectedStatus === 'WARNING' ? 'tag-warning'
+                  : 'tag-success'
+          );
+
+          const boundClusters = state.editRecordId
+            ? state.clusters.filter(function (c) { return c.resourceMonitorId === state.editRecordId; })
+            : [];
+          const quotaLockedPools = boundClusters.filter(function (c) { return c.state === 'SUSPENDED_BY_QUOTA'; });
+          const unlockBanner = document.getElementById('monUnlockBanner');
+          if (quotaLockedPools.length > 0 && quota > used) {
+            unlockBanner.style.display = 'flex';
+            document.getElementById('monUnlockText').textContent =
+              'New quota (' + fmtDecimal(quota) + ' cr) exceeds usage (' + fmtDecimal(used) + ' cr). Saving will unlock: ' +
+              quotaLockedPools.map(function (c) { return c.code; }).join(', ') + '.';
+          } else {
+            unlockBanner.style.display = 'none';
+          }
+
+          heroEyebrow.textContent = 'DECIMAL128 QUOTA & BURN SIMULATION';
+          heroBadge.textContent = scopeType + ' · ' + periodUnit;
+          heroFigure.textContent = '$' + fmtDecimal(quota * price);
+          heroSub.textContent = fmtDecimal(quota) + ' cr ceiling · ' + fmtDecimal(used) + ' cr used (' + burnPct.toFixed(1) + '%)';
+
+          heroMeterTrack.style.display = 'block';
+          const fill = document.getElementById('heroMeterFill');
+          fill.style.width = burnPct.toFixed(1) + '%';
+          fill.className = 'hero-meter-fill' + (burnPct >= 90 ? ' danger' : burnPct >= notifyPct ? ' warn' : '');
+          document.getElementById('heroTickNotify').style.left = Math.min(98, Math.max(2, notifyPct)) + '%';
+          document.getElementById('heroTickEscalate').style.left = Math.min(99, Math.max(3, escPct)) + '%';
+
+          heroKvGrid.innerHTML =
+            '<div><div class="hero-kv-label">Used USD</div><div class="hero-kv-val tabular">$' + fmtDecimal(used * price) + '</div></div>' +
+            '<div><div class="hero-kv-label">Remaining</div><div class="hero-kv-val tabular">' + fmtDecimal(Math.max(0, quota - used)) + ' cr</div></div>' +
+            '<div><div class="hero-kv-label">WorkItem Trigger</div><div class="hero-kv-val tabular">' + escPct + '% (' + fmtDecimal(quota * escPct / 100) + ' cr)</div></div>' +
+            '<div><div class="hero-kv-label">100% Action</div><div class="hero-kv-val">' + esc(state.selectedSuspendAction === 'NONE' ? 'NOTIFY_ONLY' : state.selectedSuspendAction) + '</div></div>';
+
+          const checks = [
+            { ok: quota > 0, text: 'Positive Decimal128 creditQuota (' + fmtDecimal(quota) + ' cr)' },
+            { ok: notifyPct >= 1 && escPct > notifyPct && escPct <= 100, text: 'Graduated thresholds: Notify ' + notifyPct + '% < WorkItem ' + escPct + '%' },
+            { ok: true, text: 'At ' + escPct + '% burn, creates FinOps Home WorkItem (SHARED-06)' },
+            { ok: state.selectedSuspendAction !== 'NONE', warn: state.selectedSuspendAction === 'NONE', text: state.selectedSuspendAction === 'NONE' ? 'No automatic cluster suspension at 100%' : 'Circuit breaker enforces ' + esc(state.selectedSuspendAction) }
+          ];
+          checklistEl.innerHTML = checks.map(renderCheckRow).join('');
+
+          ctxTitle.innerHTML = '<i class="fas fa-server" style="color:var(--primary);" aria-hidden="true"></i><span>Bound Compute Clusters (' + boundClusters.length + ')</span>';
+          if (boundClusters.length === 0) {
+            ctxBody.innerHTML = '<p class="panel-sub">No compute pools are currently bound to this monitor. Bind pools in the Compute Cluster tab.</p>';
+          } else {
+            ctxBody.innerHTML = boundClusters.map(function (c) {
+              const cls = c.state === 'SUSPENDED_BY_QUOTA' ? 'tag-danger' : c.state === 'RUNNING' ? 'tag-success' : 'tag-neutral';
+              return '<div class="deep-link-row">' +
+                '<div><div class="mono" style="font-weight:700;">' + esc(c.code) + '</div><div style="font-size:11.5px;color:var(--muted);">' + esc(c.sizeTier) + ' · ' + esc(c.workloadType) + '</div></div>' +
+                '<div style="display:flex;align-items:center;gap:6px;"><span class="tag ' + cls + '">' + esc(c.state) + '</span>' +
+                '<button type="button" class="btn xs" data-jump-cluster="' + esc(c.id) + '">Edit</button></div>' +
+              '</div>';
+            }).join('');
+            ctxBody.querySelectorAll('[data-jump-cluster]').forEach(function (btn) {
+              btn.addEventListener('click', function () {
+                switchEntityAndLoad('cluster', btn.getAttribute('data-jump-cluster'));
+              });
+            });
+          }
+        } else {
+          const direction = document.getElementById('shrDirection').value;
+          const kVal = parseInt(document.getElementById('shrCleanRoomK').value || '0', 10) || 0;
+          const expires = document.getElementById('shrExpires').value || 'No expiry';
+          const selectedTables = state.tables.filter(function (t) { return state.selectedTableIds.has(t.id); });
+          const piiFindings = [];
+          let totalRows = 0;
+          selectedTables.forEach(function (t) {
+            totalRows += Number(t.rowCount || 0);
+            getTablePiiColumns(t).forEach(function (c) {
+              piiFindings.push({ table: t, col: c });
+            });
+          });
+
+          const hasPii = piiFindings.length > 0;
+          const piiViolation = direction === 'OUTBOUND' && hasPii && kVal < 25;
+          document.getElementById('sharePiiGuardBanner').style.display = piiViolation ? 'flex' : 'none';
+
+          const existingShare = state.editRecordId
+            ? state.shares.find(function (s) { return s.id === state.editRecordId; })
+            : null;
+          const statusTag = document.getElementById('shareStatusTag');
+          const curStatus = existingShare ? (existingShare.approvalStatus || 'DRAFT') : 'DRAFT';
+          statusTag.textContent = curStatus;
+          statusTag.className = 'tag mono ' + (
+            curStatus === 'ACTIVE' ? 'tag-success'
+              : curStatus === 'PENDING_STEWARD' ? 'tag-warning'
+                : curStatus === 'REVOKED' ? 'tag-danger'
+                  : 'tag-neutral'
+          );
+
+          heroEyebrow.textContent = 'ZERO-COPY CLEAN-ROOM POLICY PREVIEW';
+          heroBadge.textContent = direction + ' · ' + (kVal >= 25 ? 'k >= ' + kVal : 'Standard');
+          heroFigure.textContent = selectedTables.length + (selectedTables.length === 1 ? ' Table' : ' Tables') + ' · 0 B Copy';
+          heroSub.textContent = fmtCompactRows(totalRows) + ' virtualized rows · Expires ' + expires;
+          heroMeterTrack.style.display = 'none';
+
+          heroKvGrid.innerHTML =
+            '<div><div class="hero-kv-label">#100 PII Columns</div><div class="hero-kv-val tabular">' + piiFindings.length + ' masked</div></div>' +
+            '<div><div class="hero-kv-label">Clean-Room Gate</div><div class="hero-kv-val mono">' + (kVal >= 25 ? 'COUNT(*) >= ' + kVal : 'Unrestricted') + '</div></div>' +
+            '<div><div class="hero-kv-label">Approval Gate</div><div class="hero-kv-val">' + (direction === 'OUTBOUND' ? 'Steward WorkItem' : 'Provider Grant') + '</div></div>' +
+            '<div><div class="hero-kv-label">Storage Delta</div><div class="hero-kv-val">0 B (Zero-Copy)</div></div>';
+
+          const checks = [
+            { ok: selectedTables.length > 0, fail: selectedTables.length === 0, text: selectedTables.length + ' governed table(s) attached to share' },
+            { ok: !piiViolation, fail: piiViolation, text: hasPii ? (piiViolation ? 'BLOCKED: ' + piiFindings.length + ' PII column(s) require k >= 25' : 'Clean-room k >= ' + kVal + ' satisfies #100 PII policy') : 'No #100 PII-masked columns in selected tables' },
+            { ok: true, text: 'Outbound activation gated by Data Steward WorkItem (AC-11)' }
+          ];
+          checklistEl.innerHTML = checks.map(renderCheckRow).join('');
+
+          ctxTitle.innerHTML = '<i class="fas fa-user-shield" style="color:var(--primary);" aria-hidden="true"></i><span>#100 PII &amp; Clean-Room SQL Audit</span>';
+          let railHtml = '<pre class="code-box mono">SELECT segment_tier, COUNT(*) AS cohort_n\nFROM shared_clean_room_view\nGROUP BY 1\nHAVING COUNT(*) &gt;= ' + Math.max(0, kVal) + ';</pre>';
+          if (piiFindings.length > 0) {
+            railHtml += piiFindings.map(function (pf) {
+              const targetHref = '#/table-detail/' + encodeURIComponent(pf.table.id);
+              return '<div class="deep-link-row">' +
+                '<div><div class="mono" style="font-weight:700;">' + esc(pf.table.tableName) + '.' + esc(pf.col.name) + '</div>' +
+                '<div style="font-size:11px;color:var(--muted);">' + esc(pf.col.maskingPolicyId) + '</div></div>' +
+                '<a class="primary-link" href="' + targetHref + '">Inspect Schema →</a>' +
+              '</div>';
+            }).join('');
+          } else {
+            railHtml += '<p class="panel-sub">Selected tables contain zero #100 PII-masked columns.</p>';
+          }
+          ctxBody.innerHTML = railHtml;
+        }
+      }
+
+      function renderCheckRow(c) {
+        const cls = c.fail ? 'fail' : c.warn ? 'warn' : 'pass';
+        const icon = c.fail ? 'fa-xmark' : c.warn ? 'fa-exclamation' : 'fa-check';
+        return '<div class="check-row"><span class="check-icon ' + cls + '"><i class="fas ' + icon + '" aria-hidden="true"></i></span><span>' + c.text + '</span></div>';
+      }
+
+      function setFieldError(id, visible) {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('visible', Boolean(visible));
+      }
+
+      async function saveActiveEntity(targetBtn, overrideShareStatus) {
+        const origHtml = targetBtn.innerHTML;
+        targetBtn.disabled = true;
+        targetBtn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i><span>Saving...</span>';
+
+        try {
+          if (state.activeEntity === 'cluster') {
+            const code = document.getElementById('cluCode').value.trim().toUpperCase().replace(/[^A-Z0-9_]/g, '_');
+            const name = document.getElementById('cluName').value.trim();
+            const minC = parseInt(document.getElementById('cluMinClusters').value || '1', 10);
+            const maxC = parseInt(document.getElementById('cluMaxClusters').value || '1', 10);
+            const suspendS = parseInt(document.getElementById('cluAutoSuspend').value || '60', 10);
+            const timeoutS = parseInt(document.getElementById('cluTimeout').value || '300', 10);
+            const scanGb = parseInt(document.getElementById('cluScanCapGb').value || '50', 10);
+            const cluState = document.getElementById('cluStateSelect').value;
+            const autoResume = cluState === 'SUSPENDED_BY_QUOTA' ? false : document.getElementById('cluAutoResume').checked;
+            const resourceMonitorId = document.getElementById('cluMonitorId').value || null;
+            const costCenterDepartmentId = document.getElementById('cluDeptId').value || null;
+
+            const badCode = !/^[A-Z0-9_]{2,48}$/.test(code);
+            const badName = !name;
+            const badReplicas = !(minC >= 1 && minC <= maxC && maxC <= 10);
+            const badSuspend = !(suspendS >= 30);
+
+            setFieldError('cluCodeErr', badCode);
+            setFieldError('cluNameErr', badName);
+            setFieldError('cluReplicaErr', badReplicas);
+            setFieldError('cluSuspendErr', badSuspend);
+
+            if (badCode || badName || badReplicas || badSuspend) {
+              toast('Please fix the highlighted compute cluster validation fields.', 'error');
+              return;
+            }
+
+            const existing = state.editRecordId ? state.clusters.find(function (c) { return c.id === state.editRecordId; }) : null;
+            const payload = {
+              code: code,
+              name: name,
+              workloadType: state.selectedWorkload,
+              sizeTier: state.selectedSizeTier,
+              minClusters: minC,
+              maxClusters: maxC,
+              autoSuspendSeconds: suspendS,
+              autoResume: autoResume,
+              maxStatementTimeoutSeconds: timeoutS,
+              maxBytesScannedPerQuery: scanGb * GB_BYTES,
+              resourceMonitorId: resourceMonitorId,
+              costCenterDepartmentId: costCenterDepartmentId,
+              state: cluState,
+              status: cluState,
+              version: existing ? Number(existing.version || 1) + 1 : 1,
+              isDeleted: false
+            };
+
+            let savedRecord = null;
+            if (window.rapiderApi && typeof window.rapiderApi.create === 'function') {
+              if (existing) {
+                savedRecord = await window.rapiderApi.updateById('DatComputeCluster', existing.id, payload);
+              } else {
+                savedRecord = await window.rapiderApi.create('DatComputeCluster', Object.assign({ id: generateId('clu') }, payload));
+              }
+            }
+            const merged = Object.assign({ id: existing ? existing.id : generateId('clu') }, payload, savedRecord || {});
+            if (existing) {
+              state.clusters = state.clusters.map(function (c) { return c.id === existing.id ? merged : c; });
+            } else {
+              state.clusters = [merged].concat(state.clusters);
+            }
+            clearEntitySwrCache('DatComputeCluster');
+            if (window.rapiderApi && typeof window.rapiderApi.broadcast === 'function') {
+              window.rapiderApi.broadcast(existing ? 'RECORD_UPDATED' : 'RECORD_CREATED', { entity: 'DatComputeCluster', record: merged });
+            }
+            state.dirty = false;
+            toast((existing ? 'Updated ' : 'Provisioned ') + 'compute cluster ' + code + '.', 'success');
+            closeDrawerContainer();
+          } else if (state.activeEntity === 'monitor') {
+            const recordCode = document.getElementById('monCode').value.trim().toUpperCase();
+            const name = document.getElementById('monName').value.trim();
+            const scopeType = document.getElementById('monScopeType').value;
+            const periodUnit = document.getElementById('monPeriodUnit').value;
+            const linkedBudgetId = document.getElementById('monBudgetId').value || null;
+            const creditQuota = parseFloat(document.getElementById('monQuota').value || '0');
+            const creditsUsed = parseFloat(document.getElementById('monUsed').value || '0') || 0;
+            const unitPriceUsd = parseFloat(document.getElementById('monPrice').value || '3') || 3;
+            const notifyAtPct = parseInt(document.getElementById('monNotifyPct').value || '75', 10);
+            const escalateWorkItemAtPct = parseInt(document.getElementById('monEscalatePct').value || '90', 10);
+
+            const badCode = !recordCode;
+            const badName = !name;
+            const badQuota = !(creditQuota > 0);
+            const badPct = !(notifyAtPct >= 1 && escalateWorkItemAtPct > notifyAtPct && escalateWorkItemAtPct <= 100);
+
+            setFieldError('monCodeErr', badCode);
+            setFieldError('monNameErr', badName);
+            setFieldError('monQuotaErr', badQuota);
+            setFieldError('monPctErr', badPct);
+
+            if (badCode || badName || badQuota || badPct) {
+              toast('Please fix the highlighted resource monitor thresholds or quota.', 'error');
+              return;
+            }
+
+            const existing = state.editRecordId ? state.monitors.find(function (m) { return m.id === state.editRecordId; }) : null;
+            const computedStatus = computeMonitorStatus(creditsUsed, creditQuota, notifyAtPct, escalateWorkItemAtPct);
+            const workItemId = computedStatus === 'ESCALATED' || computedStatus === 'EXHAUSTED'
+              ? (existing && existing.activeWorkItemId ? existing.activeWorkItemId : 'WI-FINOPS-2026-' + Math.floor(110 + Math.random() * 800))
+              : null;
+
+            const payload = {
+              recordCode: recordCode,
+              name: name,
+              scopeType: scopeType,
+              periodUnit: periodUnit,
+              creditQuota: creditQuota,
+              creditsUsed: creditsUsed,
+              unitPriceUsd: unitPriceUsd,
+              notifyAtPct: notifyAtPct,
+              escalateWorkItemAtPct: escalateWorkItemAtPct,
+              suspendAction: state.selectedSuspendAction,
+              linkedBudgetId: linkedBudgetId,
+              activeWorkItemId: workItemId,
+              status: computedStatus,
+              version: existing ? Number(existing.version || 1) + 1 : 1,
+              isDeleted: false
+            };
+
+            let savedRecord = null;
+            if (window.rapiderApi && typeof window.rapiderApi.create === 'function') {
+              if (existing) {
+                savedRecord = await window.rapiderApi.updateById('DatResourceMonitor', existing.id, payload);
+              } else {
+                savedRecord = await window.rapiderApi.create('DatResourceMonitor', Object.assign({ id: generateId('mon') }, payload));
+              }
+            }
+            const merged = Object.assign({ id: existing ? existing.id : generateId('mon') }, payload, savedRecord || {});
+            if (existing) {
+              state.monitors = state.monitors.map(function (m) { return m.id === existing.id ? merged : m; });
+            } else {
+              state.monitors = [merged].concat(state.monitors);
+            }
+
+            // AC-08: Unlock bound SUSPENDED_BY_QUOTA clusters when quota is raised above creditsUsed
+            const autoUnlock = document.getElementById('monAutoUnlockClusters');
+            if (existing && creditQuota > creditsUsed && autoUnlock && autoUnlock.checked) {
+              const lockedPools = state.clusters.filter(function (c) {
+                return c.resourceMonitorId === existing.id && c.state === 'SUSPENDED_BY_QUOTA';
+              });
+              for (let i = 0; i < lockedPools.length; i++) {
+                const clu = lockedPools[i];
+                const unlockPatch = { state: 'SUSPENDED', status: 'SUSPENDED', autoResume: true, version: Number(clu.version || 1) + 1 };
+                if (window.rapiderApi && typeof window.rapiderApi.updateById === 'function') {
+                  await window.rapiderApi.updateById('DatComputeCluster', clu.id, unlockPatch);
+                }
+                state.clusters = state.clusters.map(function (c) {
+                  return c.id === clu.id ? Object.assign({}, c, unlockPatch) : c;
+                });
+              }
+              if (lockedPools.length > 0) {
+                clearEntitySwrCache('DatComputeCluster');
+              }
+            }
+
+            clearEntitySwrCache('DatResourceMonitor');
+            if (window.rapiderApi && typeof window.rapiderApi.broadcast === 'function') {
+              window.rapiderApi.broadcast(existing ? 'RECORD_UPDATED' : 'RECORD_CREATED', { entity: 'DatResourceMonitor', record: merged });
+            }
+            state.dirty = false;
+            toast((existing ? 'Updated ' : 'Created ') + 'resource monitor ' + recordCode + '.', 'success');
+            closeDrawerContainer();
+          } else {
+            const shareCode = document.getElementById('shrCode').value.trim().toUpperCase();
+            const name = document.getElementById('shrName').value.trim();
+            const direction = document.getElementById('shrDirection').value;
+            const recipient = document.getElementById('shrRecipient').value.trim();
+            const expiresDate = document.getElementById('shrExpires').value;
+            const cleanRoomK = parseInt(document.getElementById('shrCleanRoomK').value || '0', 10) || 0;
+            const tableIds = Array.from(state.selectedTableIds);
+
+            const badCode = !shareCode;
+            const badName = !name;
+            const badRecipient = !recipient;
+            const badTables = tableIds.length === 0;
+
+            setFieldError('shrCodeErr', badCode);
+            setFieldError('shrNameErr', badName);
+            setFieldError('shrRecipientErr', badRecipient);
+            setFieldError('shrTablesErr', badTables);
+
+            const selectedTables = state.tables.filter(function (t) { return state.selectedTableIds.has(t.id); });
+            const hasPii = selectedTables.some(function (t) { return getTablePiiColumns(t).length > 0; });
+            if (direction === 'OUTBOUND' && hasPii && cleanRoomK < 25) {
+              toast('AC-11 Policy Block: Outbound shares with #100 PII columns require cleanRoomMinGroupSize >= 25.', 'error');
+              return;
+            }
+
+            if (badCode || badName || badRecipient || badTables) {
+              toast('Please complete required Data Share fields and select at least one table.', 'error');
+              return;
+            }
+
+            const existing = state.editRecordId ? state.shares.find(function (s) { return s.id === state.editRecordId; }) : null;
+            const approvalStatus = overrideShareStatus || (direction === 'OUTBOUND' ? 'PENDING_STEWARD' : 'ACTIVE');
+            const workItemId = approvalStatus === 'PENDING_STEWARD'
+              ? (existing && existing.activeWorkItemId ? existing.activeWorkItemId : 'WI-STEWARD-2026-' + Math.floor(110 + Math.random() * 800))
+              : (existing ? existing.activeWorkItemId : null);
+
+            const payload = {
+              shareCode: shareCode,
+              name: name,
+              direction: direction,
+              sharedTableIds: tableIds,
+              recipientWorkspaceOrOrg: recipient,
+              cleanRoomMinGroupSize: cleanRoomK,
+              expiresAt: expiresDate ? expiresDate + 'T23:59:59Z' : null,
+              approvalStatus: approvalStatus,
+              status: approvalStatus,
+              activeWorkItemId: workItemId,
+              version: existing ? Number(existing.version || 1) + 1 : 1,
+              isDeleted: false
+            };
+
+            let savedRecord = null;
+            if (window.rapiderApi && typeof window.rapiderApi.create === 'function') {
+              if (existing) {
+                savedRecord = await window.rapiderApi.updateById('DatDataShare', existing.id, payload);
+              } else {
+                savedRecord = await window.rapiderApi.create('DatDataShare', Object.assign({ id: generateId('shr') }, payload));
+              }
+            }
+            const merged = Object.assign({ id: existing ? existing.id : generateId('shr') }, payload, savedRecord || {});
+            if (existing) {
+              state.shares = state.shares.map(function (s) { return s.id === existing.id ? merged : s; });
+            } else {
+              state.shares = [merged].concat(state.shares);
+            }
+            clearEntitySwrCache('DatDataShare');
+            if (window.rapiderApi && typeof window.rapiderApi.broadcast === 'function') {
+              window.rapiderApi.broadcast(existing ? 'RECORD_UPDATED' : 'RECORD_CREATED', { entity: 'DatDataShare', record: merged });
+            }
+            state.dirty = false;
+            toast(
+              approvalStatus === 'PENDING_STEWARD'
+                ? 'Submitted ' + shareCode + ' to Data Steward (' + workItemId + ').'
+                : 'Saved Data Share ' + shareCode + ' as ' + approvalStatus + '.',
+              'success'
+            );
+            closeDrawerContainer();
+          }
+        } catch (err) {
+          toast('Failed to save record: ' + (err && err.message ? err.message : 'Unexpected error'), 'error');
+        } finally {
+          targetBtn.disabled = false;
+          targetBtn.innerHTML = origHtml;
+        }
+      }
+
+      function switchEntityAndLoad(entity, recordId) {
+        state.activeEntity = entity === 'monitor' || entity === 'share' ? entity : 'cluster';
+        state.dirty = false;
+        if (state.activeEntity === 'cluster') {
+          const rec = recordId ? state.clusters.find(function (c) { return c.id === recordId; }) : null;
+          hydrateClusterForm(rec);
+        } else if (state.activeEntity === 'monitor') {
+          const rec = recordId ? state.monitors.find(function (m) { return m.id === recordId; }) : null;
+          hydrateMonitorForm(rec);
+        } else {
+          const rec = recordId ? state.shares.find(function (s) { return s.id === recordId; }) : null;
+          hydrateShareForm(rec);
+        }
+        applyEntityModeUI();
+      }
+
+      function runAskRapiderAnalysis() {
+        const q = (document.getElementById('askRapiderInput').value || '').trim();
+        const ans = document.getElementById('askRapiderAnswer');
+        const lower = q.toLowerCase();
+        const quotaLocked = state.clusters.filter(function (c) { return c.state === 'SUSPENDED_BY_QUOTA'; });
+        const escalatedMons = state.monitors.filter(function (m) { return m.status === 'ESCALATED' || m.status === 'EXHAUSTED'; });
+        const selectedTables = state.tables.filter(function (t) { return state.selectedTableIds.has(t.id); });
+        const piiCols = [];
+        selectedTables.forEach(function (t) {
+          getTablePiiColumns(t).forEach(function (c) { piiCols.push(t.tableName + '.' + c.name + ' (' + c.maskingPolicyId + ')'); });
+        });
+
+        let html = '';
+        if (lower.indexOf('ds_ml') >= 0 || lower.indexOf('quota') >= 0 || lower.indexOf('unlock') >= 0) {
+          html = '<strong>Quota Lock Diagnostics (AC-08):</strong><ul>' +
+            '<li>Locked pool(s): ' + (quotaLocked.length ? quotaLocked.map(function (c) { return '<span class="mono">' + esc(c.code) + '</span>'; }).join(', ') : 'None') + '</li>' +
+            '<li>Escalated/Exhausted monitors: ' + (escalatedMons.length ? escalatedMons.map(function (m) { return esc(m.name) + ' (' + fmtDecimal(m.creditsUsed) + '/' + fmtDecimal(m.creditQuota) + ' cr)'; }).join('; ') : 'None') + '</li>' +
+            '<li>Switch to the <strong>Resource Monitor</strong> tab, raise <span class="mono">creditQuota</span> above <span class="mono">creditsUsed</span>, and save with auto-unlock enabled.</li></ul>';
+        } else if (lower.indexOf('pii') >= 0 || lower.indexOf('clean') >= 0 || lower.indexOf('share') >= 0) {
+          html = '<strong>Clean-Room &amp; #100 PII Audit (AC-11):</strong><ul>' +
+            '<li>Currently selected tables: ' + selectedTables.length + ' (' + (selectedTables.map(function (t) { return '<span class="mono">' + esc(t.tableName) + '</span>'; }).join(', ') || 'none') + ')</li>' +
+            '<li>Detected #100 PII columns: ' + (piiCols.length ? piiCols.map(esc).join(', ') : 'None') + '</li>' +
+            '<li>Invariant: Outbound shares containing PII require <span class="mono">cleanRoomMinGroupSize &gt;= 25</span> and Data Steward Home <span class="mono">WorkItem</span> approval.</li></ul>';
+        } else {
+          html = '<strong>Recommended BI Reporting Pool Baseline (DWH-008 · DWH-009):</strong><ul>' +
+            '<li><strong>Size Tier:</strong> <span class="mono">M</span> (4 cr/hr) with <span class="mono">minClusters: 2</span>, <span class="mono">maxClusters: 6</span> for Monday dashboard concurrency spikes.</li>' +
+            '<li><strong>Auto-Suspend &amp; Scan Cap:</strong> Set <span class="mono">autoSuspendSeconds = 90–180s</span> and <span class="mono">maxBytesScannedPerQuery = 200 GB</span> to prevent runaway cross-joins.</li>' +
+            '<li><strong>FinOps Binding:</strong> Attach <span class="mono">MON-BI-EXEC</span> and <span class="mono">REV-BI (CC-4210)</span> for accurate Decimal128 showback.</li></ul>';
+        }
+        ans.innerHTML = html;
+        if (window.rapiderApi && typeof window.rapiderApi.broadcast === 'function') {
+          window.rapiderApi.broadcast('RAPIDER_AI_ASSISTANT_QUERY', {
+            route: 'cluster-monitor-drawer',
+            entity: state.activeEntity,
+            recordId: state.editRecordId,
+            prompt: q
+          });
+        }
+      }
+
+      function bindEvents() {
+        document.querySelectorAll('.entity-tab').forEach(function (tab) {
+          tab.addEventListener('click', function () {
+            switchEntityAndLoad(tab.getAttribute('data-entity'), null);
+          });
+        });
+
+        document.getElementById('recordContextSelect').addEventListener('change', function (ev) {
+          const val = ev.target.value || null;
+          switchEntityAndLoad(state.activeEntity, val);
+        });
+
+        document.getElementById('btnNewRecordMode').addEventListener('click', function () {
+          switchEntityAndLoad(state.activeEntity, null);
+        });
+
+        document.querySelectorAll('#cluWorkloadGrid .choice-card').forEach(function (card) {
+          card.addEventListener('click', function () {
+            state.selectedWorkload = card.getAttribute('data-workload');
+            state.dirty = true;
+            syncClusterChoiceGrids();
+            updateLiveTelemetryAndRail();
+          });
+        });
+
+        document.querySelectorAll('#cluSizeGrid .size-pill-card').forEach(function (card) {
+          card.addEventListener('click', function () {
+            state.selectedSizeTier = card.getAttribute('data-size');
+            state.dirty = true;
+            syncClusterChoiceGrids();
+            updateLiveTelemetryAndRail();
+          });
+        });
+
+        document.querySelectorAll('#monActionGrid .choice-card').forEach(function (card) {
+          card.addEventListener('click', function () {
+            state.selectedSuspendAction = card.getAttribute('data-suspend-action');
+            state.dirty = true;
+            syncMonitorChoiceGrid();
+            updateLiveTelemetryAndRail();
+          });
+        });
+
+        document.querySelectorAll('[data-suspend]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            document.getElementById('cluAutoSuspend').value = btn.getAttribute('data-suspend');
+            state.dirty = true;
+            updateLiveTelemetryAndRail();
+          });
+        });
+
+        document.querySelectorAll('[data-timeout]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            document.getElementById('cluTimeout').value = btn.getAttribute('data-timeout');
+            state.dirty = true;
+            updateLiveTelemetryAndRail();
+          });
+        });
+
+        document.querySelectorAll('[data-scangb]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            document.getElementById('cluScanCapGb').value = btn.getAttribute('data-scangb');
+            state.dirty = true;
+            updateLiveTelemetryAndRail();
+          });
+        });
+
+        document.querySelectorAll('[data-expdays]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            const days = parseInt(btn.getAttribute('data-expdays') || '180', 10);
+            document.getElementById('shrExpires').value = formatDefaultExpiry(days);
+            state.dirty = true;
+            updateLiveTelemetryAndRail();
+          });
+        });
+
+        document.querySelectorAll('[data-kval]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            document.getElementById('shrCleanRoomK').value = btn.getAttribute('data-kval');
+            state.dirty = true;
+            updateLiveTelemetryAndRail();
+          });
+        });
+
+        document.getElementById('btnFixCleanRoomK25').addEventListener('click', function () {
+          document.getElementById('shrCleanRoomK').value = '25';
+          state.dirty = true;
+          updateLiveTelemetryAndRail();
+          toast('Clean-room minimum group size updated to k = 25.', 'info');
+        });
+
+        document.getElementById('btnJumpBoundMonitor').addEventListener('click', function () {
+          const monId = document.getElementById('cluMonitorId').value;
+          if (monId) switchEntityAndLoad('monitor', monId);
+          else switchEntityAndLoad('monitor', state.monitors[0] ? state.monitors[0].id : null);
+        });
+
+        document.getElementById('shrTableFilterInput').addEventListener('input', function (ev) {
+          state.tableSearch = ev.target.value || '';
+          renderShareTableChecklist();
+        });
+
+        document.getElementById('shrTableChecklist').addEventListener('change', function (ev) {
+          const cb = ev.target && ev.target.closest ? ev.target.closest('input[data-table-id]') : null;
+          if (!cb) return;
+          const tid = cb.getAttribute('data-table-id');
+          if (cb.checked) state.selectedTableIds.add(tid);
+          else state.selectedTableIds.delete(tid);
+          state.dirty = true;
+          renderShareTableChecklist();
+          updateLiveTelemetryAndRail();
+        });
+
+        ['clusterForm', 'monitorForm', 'shareForm'].forEach(function (fid) {
+          const formEl = document.getElementById(fid);
+          if (!formEl) return;
+          formEl.addEventListener('input', function () {
+            state.dirty = true;
+            updateLiveTelemetryAndRail();
+          });
+          formEl.addEventListener('change', function () {
+            state.dirty = true;
+            updateLiveTelemetryAndRail();
+          });
+        });
+
+        document.getElementById('btnPrimarySave').addEventListener('click', function () {
+          saveActiveEntity(this, null);
+        });
+
+        document.getElementById('btnSaveDraftShare').addEventListener('click', function () {
+          saveActiveEntity(this, 'DRAFT');
+        });
+
+        function requestDrawerClose() {
+          if (state.dirty) {
+            openConfirmModal({
+              title: 'Discard Unsaved Drawer Changes?',
+              message: 'You have unsaved configuration edits in this guided drawer. Closing now will discard them.',
+              okText: 'Discard & Close',
+              cancelText: 'Keep Editing',
+              onConfirm: function () {
+                state.dirty = false;
+                closeDrawerContainer();
+              }
+            });
+          } else {
+            closeDrawerContainer();
+          }
+        }
+
+        document.getElementById('btnCancelDrawer').addEventListener('click', requestDrawerClose);
+        document.getElementById('btnHeaderCloseDrawer').addEventListener('click', requestDrawerClose);
+
+        document.getElementById('rapiderConfirmCloseBtn').addEventListener('click', closeConfirmModal);
+        document.getElementById('rapiderConfirmCancelBtn').addEventListener('click', closeConfirmModal);
+        document.getElementById('rapiderConfirmOkBtn').addEventListener('click', function () {
+          const fn = state.pendingConfirmFn;
+          closeConfirmModal();
+          if (typeof fn === 'function') fn();
+        });
+
+        const askDlg = document.getElementById('askRapiderModal');
+        document.getElementById('btnAskRapider').addEventListener('click', function () {
+          runAskRapiderAnalysis();
+          if (askDlg && typeof askDlg.showModal === 'function') askDlg.showModal();
+          else if (askDlg) askDlg.setAttribute('open', 'open');
+        });
+        document.getElementById('askRapiderCloseBtn').addEventListener('click', function () {
+          if (askDlg && typeof askDlg.close === 'function') askDlg.close();
+        });
+        document.getElementById('askRapiderDismissBtn').addEventListener('click', function () {
+          if (askDlg && typeof askDlg.close === 'function') askDlg.close();
+        });
+        document.getElementById('askRapiderRunBtn').addEventListener('click', runAskRapiderAnalysis);
+        document.querySelectorAll('[data-ai-preset]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            document.getElementById('askRapiderInput').value = btn.getAttribute('data-ai-preset');
+            runAskRapiderAnalysis();
+          });
+        });
+
+        window.addEventListener('message', function (ev) {
+          const msg = ev && ev.data ? ev.data : null;
+          if (!msg || typeof msg !== 'object') return;
+          const payload = msg.payload || (msg.type === 'RAPIDER_DRAWER_PAYLOAD' ? msg.data : null);
+          if (payload && typeof payload === 'object' && (payload.entity || payload.id)) {
+            switchEntityAndLoad(payload.entity || state.activeEntity, payload.mode === 'create' ? null : (payload.id || null));
+          }
+        });
+      }
+
+      async function init() {
+        await loadAllData();
+        populateDropdownOptions();
+        bindEvents();
+
+        const incoming = resolveIncomingPayload();
+        const initialEntity = incoming.entity || 'cluster';
+        const initialId = incoming.mode === 'create' ? null : incoming.id;
+        switchEntityAndLoad(initialEntity, initialId);
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
